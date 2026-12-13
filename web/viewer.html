@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaintLang Flow Inspector</title>
+<style>
+:root{color-scheme:light dark;--bg:#eceff5;--panel:#fff;--panel2:#f4f6fb;--ink:#13203b;--muted:#5a6882;--line:#cfd8e6;--accent:#2f5bea;--sql:#c2255c;--html:#6741d9;--cmd:#d9730d;--ok:#0b8a7e;--warn:#a96a00;--bad:#c42b2b;--sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Code","JetBrains Mono",Consolas,ui-monospace,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1424;--panel:#142036;--panel2:#1a2944;--ink:#e7edf8;--muted:#97a6c2;--line:#2a3b5c;--accent:#7ea2ff;--sql:#ff7aa8;--html:#a58bff;--cmd:#ffa04d;--ok:#3ccfbf;--warn:#f0b955;--bad:#ff7b7b}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-rows:auto 1fr;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+button,.btn,select{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;transition:border-color .15s,background .15s}
+button:hover,.btn:hover,select:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+button.primary:hover{filter:brightness(1.06)}
+button:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;color:var(--accent)}
+h1{margin:0;font-size:16px;font-weight:650;color:var(--ink);letter-spacing:-.01em}
+#fname{font:12px var(--mono);color:var(--muted)}
+.stats{display:flex;gap:20px;margin:0 auto 0 0}
+.stats div{display:flex;flex-direction:column}
+.stats dt{font-size:11.5px;color:var(--muted)}
+.stats dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+main{display:grid;grid-template-columns:340px minmax(0,1fr) 410px;min-height:0}
+main.no-editor{grid-template-columns:0 minmax(0,1fr) 410px}
+main.no-editor #editorPane{display:none}
+
+/* Left Code Editor Pane */
+#editorPane{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.ed-head{padding:12px 14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.ed-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ed-head h2{margin:0;font-size:13.5px;font-weight:650}
+.ed-head select{width:100%;font-size:13px}
+#codeInput{flex:1;width:100%;border:0;resize:none;padding:14px;background:var(--panel2);color:var(--ink);font:13px/1.55 var(--mono);outline:none;tab-size:4}
+.ed-foot{padding:10px 14px;border-top:1px solid var(--line);display:grid;gap:8px;background:var(--panel)}
+.ed-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ed-actions .primary{flex:1}
+.ed-err{padding:9px 11px;border-radius:8px;background:color-mix(in srgb,var(--bad) 14%,transparent);border:1px solid var(--bad);color:var(--bad);font:12px/1.4 var(--mono);white-space:pre-wrap;max-height:130px;overflow:auto}
+.ed-offline{font-size:12px;color:var(--muted)}
+
+#stage{position:relative;overflow:hidden;background-image:radial-gradient(var(--line) 1px,transparent 1px),radial-gradient(60% 50% at 50% 35%,color-mix(in srgb,var(--accent) 14%,transparent),transparent);background-size:22px 22px,100% 100%}
+#svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#svg.grab{cursor:grabbing}
+
+.stage-top{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.stage-top>*{pointer-events:auto}
+.hint{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 11px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.filter-bar{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:4px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.filter-bar button{padding:2px 8px;font-size:11.5px;border-radius:6px}
+
+.legend{position:absolute;left:14px;bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;max-width:270px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.legend summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.legend summary::-webkit-details-marker{display:none}
+.legend-body{display:grid;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.legend p{margin:0;display:flex;align-items:center;gap:8px}
+.legend .sw{width:5px;height:14px;border-radius:3px}
+
+.zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
+.zoom button{min-width:34px;padding:6px 10px;background:var(--panel)}
+
+aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+.aside-top{padding:14px 18px 0}
+.verdict{border-radius:10px;padding:12px 14px;border:1px solid var(--line);border-left-width:5px;background:var(--panel2)}
+.verdict.bad{border-left-color:var(--bad);box-shadow:0 8px 26px -14px var(--bad)}
+.verdict.ok{border-left-color:var(--ok);box-shadow:0 8px 26px -14px var(--ok)}
+.verdict b{display:block;font-size:15.5px;font-weight:650}
+.verdict span{font-size:12.5px;color:var(--muted)}
+
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.tab{border:0;background:transparent;padding:6px 10px;border-radius:7px;font-size:13px;font-weight:600;color:var(--muted)}
+.tab.active{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+
+.aside-scroll{flex:1;overflow:auto;padding:14px 18px 28px}
+.row2{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px}
+.row2 select{flex:1;min-width:0}
+
+.finding{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--panel2);overflow:hidden}
+.finding.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.fhead{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:10px 12px;border-left:4px solid var(--bad)}
+.finding.w .fhead{border-left-color:var(--warn)}
+.fhead b{display:block;font-weight:600;font-size:13.5px}
+.fhead small{color:var(--muted);font-size:12px}
+
+.step-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--muted)}
+.step-nav button{padding:3px 9px;font-size:12px}
+.steps{margin:0;padding:4px 10px 10px;list-style:none;font-size:12.5px;border-top:1px solid var(--line)}
+.steps li{padding:7px 9px;margin-top:5px;border-radius:7px;cursor:pointer;border:1px solid transparent;transition:background .12s,border-color .12s}
+.steps li:hover{background:var(--panel);border-color:var(--line)}
+.steps li.cur{background:var(--panel);border-color:var(--accent)}
+.steps .st-top{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.steps code{display:block;font:12px var(--mono);overflow-wrap:anywhere;color:var(--ink)}
+.steps .sn{color:var(--muted);font-size:12px}
+
+.empty{color:var(--muted);font-size:13px;margin:0}
+.ilist{list-style:none;margin:0 0 12px;padding:0;font:12px var(--mono)}
+.ilist li{display:grid;grid-template-columns:28px 1fr auto;gap:6px;padding:4px 6px;border-radius:5px}
+.ilist li.leak{background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.ilist .n,.ilist .l{color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);font:12px var(--mono)}
+.pill small{color:var(--muted);font:11px var(--sans)}
+i.d{width:9px;height:9px;border-radius:50%;display:inline-block}
+i.sql{background:var(--sql)}i.html{background:var(--html)}i.cmd{background:var(--cmd)}
+h3{margin:14px 0 5px;font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.chg{margin:0 0 8px;font-size:13px}
+
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px 20px;max-width:520px;width:92vw;box-shadow:0 16px 48px rgba(0,0,0,.22)}
+dialog::backdrop{background:rgba(12,20,36,.45);backdrop-filter:blur(2px)}
+dialog h2{margin:0 0 8px;font-size:16px}
+dialog p{margin:0 0 10px;font-size:13.5px;color:var(--muted)}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.help-list{margin:0 0 12px;padding-left:18px;font-size:13.5px;display:grid;gap:6px}
+
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;max-width:90vw;font-size:13px;z-index:10}
+
+/* SVG styles */
+svg text{font-family:var(--mono)}
+.card{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.node{cursor:pointer;transition:opacity .2s}.node.dim{opacity:.25}
+.node.sel .card,.node:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
+.node:focus{outline:none}
+.bar.ok{fill:var(--ok)}.bar.warn{fill:var(--warn)}.bar.bad{fill:var(--bad)}
+.bid{font:700 14px var(--sans);fill:var(--ink)}.brange{font:11px var(--sans);fill:var(--muted)}
+.sep{stroke:var(--line)}
+.row{fill:transparent}
+.row.src{fill:color-mix(in srgb,var(--cmd) 16%,transparent)}
+.row.san{fill:color-mix(in srgb,var(--ok) 16%,transparent)}
+.row.sink{fill:color-mix(in srgb,var(--html) 12%,transparent)}
+.row.leak{fill:color-mix(in srgb,var(--bad) 22%,transparent)}
+.row.hot{stroke:var(--ink);stroke-width:1.5}
+.row.step-active{stroke:var(--accent);stroke-width:2.2}
+.ix{font-size:10.5px;fill:var(--muted)}.tx{font-size:12px;fill:var(--ink)}
+.tag{font:10px var(--sans);fill:var(--muted)}.tag.leak{fill:var(--bad);font-weight:700}
+.chip rect{fill:var(--panel2);stroke:var(--line)}.chip text{font:11px var(--sans);fill:var(--ink)}
+.dot-sql{fill:var(--sql)}.dot-html{fill:var(--html)}.dot-cmd{fill:var(--cmd)}
+.edge{fill:none;stroke:var(--muted);stroke-width:1.6;opacity:.85;transition:opacity .2s}
+.edge.dim{opacity:.12}
+.edge.hot{stroke-width:3.2;opacity:1;stroke-dasharray:8 6;animation:flow .7s linear infinite}
+.edge.k-sql{stroke:var(--sql)}.edge.k-html{stroke:var(--html)}.edge.k-cmd{stroke:var(--cmd)}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.node.bad .card{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--bad) 55%,transparent))}
+.node.warn .card{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--warn) 40%,transparent))}
+.hd{fill:color-mix(in srgb,var(--ink) 6%,transparent)}
+.node.bad .hd{fill:color-mix(in srgb,var(--bad) 17%,transparent)}
+.node.warn .hd{fill:color-mix(in srgb,var(--warn) 17%,transparent)}
+.node.ok .hd{fill:color-mix(in srgb,var(--ok) 14%,transparent)}
+.node.in{animation:rise .45s ease-out both}
+@keyframes rise{from{opacity:0}}
+.pulse{fill:var(--panel);stroke-width:3;pointer-events:none}
+.pulse.k-sql{stroke:var(--sql);filter:drop-shadow(0 0 6px var(--sql))}
+.pulse.k-html{stroke:var(--html);filter:drop-shadow(0 0 6px var(--html))}
+.pulse.k-cmd{stroke:var(--cmd);filter:drop-shadow(0 0 6px var(--cmd))}
+.elab{font:11px var(--sans);fill:var(--muted)}
+.mk-def{fill:var(--muted)}.mk-sql{fill:var(--sql)}.mk-html{fill:var(--html)}.mk-cmd{fill:var(--cmd)}
+@media(prefers-reduced-motion:reduce){.edge.hot{animation:none}.node,.edge{transition:none}}
+@media(max-width:1100px){html,body{height:auto}main,main.no-editor{grid-template-columns:1fr}#editorPane{height:320px;border-right:0;border-bottom:1px solid var(--line)}#stage{height:58vh}aside{border-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="14" cy="5" r="3"/><circle cx="6" cy="22" r="3"/><circle cx="22" cy="22" r="3"/><path d="M13 8l-6 11M15 8l6 11"/></svg>
+    <div><h1>TaintLang Playground</h1><span id="fname"></span></div>
+  </div>
+  <dl class="stats">
+    <div><dt>Blocks</dt><dd id="sb"></dd></div>
+    <div><dt>Instructions</dt><dd id="si"></dd></div>
+    <div><dt>Fixed-point passes</dt><dd id="sp"></dd></div>
+  </dl>
+  <div class="tools">
+    <button id="toggleEditor">Hide Editor</button>
+    <button id="helpBtn" title="How to read this viewer">? Help</button>
+  </div>
+</header>
+
+<main id="mainGrid">
+  <section id="editorPane" aria-label="TaintLang Code Editor">
+    <div class="ed-head">
+      <div class="ed-head-row">
+        <h2>TaintLang Code</h2>
+        <span style="font-size:11.5px;color:var(--muted)">Ctrl+Enter to run</span>
+      </div>
+      <select id="sampleSel" aria-label="Choose a sample program">
+        <option value="loop_leak">Sample: Loop-Carried Leak (Fixed Point)</option>
+        <option value="bitmask_mismatch">Sample: Bitmask Mismatch (SQL vs HTML)</option>
+        <option value="branch_demo">Sample: Branches + Redundant Warning</option>
+        <option value="safe_clean">Sample: Safe &amp; Sanitized Program</option>
+      </select>
+    </div>
+    <textarea id="codeInput" spellcheck="false" aria-label="Write TaintLang code here"></textarea>
+    <div class="ed-foot">
+      <div id="edError" class="ed-err" hidden></div>
+      <div class="ed-actions">
+        <button id="runBtn" class="primary">Compile &amp; Visualize</button>
+      </div>
+      <div id="offlineNote" class="ed-offline" hidden>
+        Live compilation needs the local server: run <code>python web/server.py</code> and open <code>http://127.0.0.1:8080</code>.
+      </div>
+    </div>
+  </section>
+
+  <section id="stage">
+    <svg id="svg" aria-label="Control-flow graph with taint information">
+      <defs>
+        <marker id="m-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="mk-def" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="m-sql" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="mk-sql" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="m-html" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="mk-html" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="m-cmd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="mk-cmd" d="M0 0L10 5L0 10z"/></marker>
+      </defs>
+      <g id="vp"></g>
+    </svg>
+
+    <div class="stage-top">
+      <div class="hint">Scroll to zoom · Drag to pan · Click any block to inspect</div>
+      <div class="filter-bar" id="filterBar" hidden>
+        <span id="filterText"></span>
+        <button id="clearFilter">Show all blocks</button>
+      </div>
+    </div>
+
+    <details class="legend" open>
+      <summary>Legend <span>▾</span></summary>
+      <div class="legend-body">
+        <p><i class="d sql"></i>SQL <i class="d html"></i>HTML <i class="d cmd"></i>CMD taint</p>
+        <p><span class="sw" style="background:var(--bad)"></span>Block contains a leak</p>
+        <p><span class="sw" style="background:var(--warn)"></span>Block has a warning</p>
+        <p><span class="sw" style="background:var(--ok)"></span>Block is clean</p>
+      </div>
+    </details>
+
+    <div class="zoom">
+      <button id="zi" aria-label="Zoom in">+</button>
+      <button id="zo" aria-label="Zoom out">−</button>
+      <button id="zf">Fit</button>
+    </div>
+  </section>
+
+  <aside>
+    <div class="aside-top">
+      <div id="verdict"></div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" id="tabFindings" role="tab" aria-selected="true">Findings</button>
+        <button class="tab" id="tabBlock" role="tab" aria-selected="false">Block Details</button>
+      </div>
+    </div>
+
+    <div class="aside-scroll" id="paneFindings">
+      <label class="row2">Follow variable <select id="focus"></select></label>
+      <div id="find"></div>
+    </div>
+
+    <div class="aside-scroll" id="paneBlock" hidden>
+      <div id="insp"></div>
+      <label class="row2" style="margin-top:14px"><input type="checkbox" id="temps"> Show compiler temporaries (t1, t2…)</label>
+    </div>
+  </aside>
+</main>
+
+<dialog id="helpDlg">
+  <h2>How to Use TaintLang Playground</h2>
+  <ul class="help-list">
+    <li><b>Write or pick a sample</b> in the left editor, then click <b>Compile &amp; Visualize</b> (or press <code>Ctrl+Enter</code>).</li>
+    <li><b>Each box (B1, B2…)</b> is a basic block of MiniIR instructions.</li>
+    <li><b>Colored dots</b> show active taint kinds: <i class="d sql"></i> SQL, <i class="d html"></i> HTML, <i class="d cmd"></i> CMD.</li>
+    <li><b>Click a finding</b> on the right to highlight its animated leak path. Use <b>Prev / Next</b> or click any step to jump straight to that instruction.</li>
+    <li><b>Click any block</b> in the graph to inspect what taint enters, leaves, and changes inside it.</li>
+  </ul>
+  <div class="dlg-actions"><button id="helpClose" class="primary">Got it</button></div>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script>
+const CODE_SAMPLES = {
+  loop_leak: {
+    file: "loop_leak.tl",
+    code: `// x is clean on iteration 1, but tainted on iteration 2!
+let x = 0;
+let i = 0;
+while (i < 3) {
+    query(x);
+    x = input();
+    i = i + 1;
+}`
+  },
+  bitmask_mismatch: {
+    file: "bitmask_mismatch.tl",
+    code: `// sanitize_sql clears SQL only; HTML and CMD remain tainted
+let raw = input();
+let sql_safe = sanitize_sql(raw);
+query(sql_safe);   // OK
+render(sql_safe);  // ERROR: HTML taint reaches render()`
+  },
+  branch_demo: {
+    file: "branch_demo.tl",
+    code: `let name = input();
+let safe = sanitize_sql(name);
+let i = 0;
+while (i < 2) {
+    if (i == 1) {
+        render(name);
+    } else {
+        query(safe);
+    }
+    i = i + 1;
+}
+let again = sanitize_sql(safe); // redundant warning
+exec(name);`
+  },
+  safe_clean: {
+    file: "safe_clean.tl",
+    code: `// Properly sanitized before every sink
+let raw = input();
+let ok_sql = sanitize_sql(raw);
+let ok_all = sanitize(raw);
+
+if (true && !false) {
+    query(ok_sql);
+    render(ok_all);
+    exec(ok_all);
+} else {
+    print 0;
+}`
+  }
+};
+
+const FALLBACK_JSON = {"file":"loop_leak.tl","iterations":6,"blocks":[{"id":"B1","first":0,"last":1,"preds":[],"succs":["B2"],"instrs":[{"index":0,"line":2,"text":"x#1 = copy 0"},{"index":1,"line":3,"text":"i#2 = copy 0"}],"taint_in":{},"taint_out":{}},{"id":"B2","first":2,"last":4,"preds":["B1","B3"],"succs":["B3","B4"],"instrs":[{"index":2,"line":4,"text":"L1:"},{"index":3,"line":4,"text":"t1 = lt i#2, 3"},{"index":4,"line":4,"text":"if_false t1 goto L2"}],"taint_in":{"x#1":"SQL|HTML|CMD","t2":"SQL|HTML|CMD"},"taint_out":{"x#1":"SQL|HTML|CMD","t2":"SQL|HTML|CMD"}},{"id":"B3","first":5,"last":10,"preds":["B2"],"succs":["B2"],"instrs":[{"index":5,"line":5,"text":"call query, x#1"},{"index":6,"line":6,"text":"t2 = call input"},{"index":7,"line":6,"text":"x#1 = copy t2"},{"index":8,"line":7,"text":"t3 = add i#2, 1"},{"index":9,"line":7,"text":"i#2 = copy t3"},{"index":10,"line":8,"text":"goto L1"}],"taint_in":{"x#1":"SQL|HTML|CMD","t2":"SQL|HTML|CMD"},"taint_out":{"x#1":"SQL|HTML|CMD","t2":"SQL|HTML|CMD"}},{"id":"B4","first":11,"last":11,"preds":["B2"],"succs":[],"instrs":[{"index":11,"line":8,"text":"L2:"}],"taint_in":{"x#1":"SQL|HTML|CMD","t2":"SQL|HTML|CMD"},"taint_out":{"x#1":"SQL|HTML|CMD","t2":"SQL|HTML|CMD"}}],"warnings":[],"violations":[{"sink":"query","line":5,"column":5,"sink_instr":5,"kinds":"SQL","path":[{"instr":6,"line":6,"text":"t2 = call input","note":"taint enters here"},{"instr":7,"line":6,"text":"x#1 = copy t2","note":"copied here"},{"instr":5,"line":5,"text":"call query, x#1","note":"reaches sink 'query'"}]}]};
+
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const W=330,HEAD=28,ROW=19,FOOT=30,GAPX=50,GAPY=64,PAD=40;
+const KC={SQL:'sql',HTML:'html',CMD:'cmd'};
+let D=null,M=null,S={b:null,v:null,step:null,focus:'',temps:false,tab:'findings'},V={tx:0,ty:0,k:1},serverOnline=false;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isTemp=n=>/^t\d+$/.test(n);
+const kinds=m=>m==='CLEAN'?[]:m.split('|');
+const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+const role=t=>/= call input/.test(t)?'src':/call sanitize/.test(t)?'san':/^call (query|render|exec),/.test(t)?'sink':'';
+const TAG={src:'source',san:'sanitizer',sink:'sink'};
+
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,6000)}
+const BAD='Could not read that JSON. Generate one with: taintc --dump-json program.tl > out.json';
+
+function setTab(tab){
+  S.tab=tab;
+  const f=tab==='findings';
+  $('#tabFindings').classList.toggle('active',f);
+  $('#tabFindings').setAttribute('aria-selected',f);
+  $('#tabBlock').classList.toggle('active',!f);
+  $('#tabBlock').setAttribute('aria-selected',!f);
+  $('#paneFindings').hidden=!f;
+  $('#paneBlock').hidden=f;
+}
+
+function build(d){
+  const order=d.blocks,blk={},bOf={};
+  order.forEach(b=>{blk[b.id]=b;for(let i=b.first;i<=b.last;i++)bOf[i]=b.id});
+  const back=new Set(),st={};
+  (function dfs(id){st[id]=1;for(const s of blk[id].succs){if(st[s]===1)back.add(id+'>'+s);else if(!st[s])dfs(s)}st[id]=2})(order[0].id);
+  const L={};order.forEach(b=>L[b.id]=0);
+  for(let n=0;n<order.length;n++)for(const b of order)for(const s of b.succs)if(!back.has(b.id+'>'+s))L[s]=Math.max(L[s],L[b.id]+1);
+  const layers=[];order.forEach(b=>(layers[L[b.id]]=layers[L[b.id]]||[]).push(b.id));
+  for(let i=0;i<layers.length;i++)layers[i]=layers[i]||[];
+  const pos={},preds={};
+  layers.forEach(l=>l.forEach((id,i)=>pos[id]=i));
+  order.forEach(b=>preds[b.id]=[]);
+  order.forEach(b=>b.succs.forEach(s=>{if(!back.has(b.id+'>'+s))preds[s].push(b.id)}));
+  for(let li=1;li<layers.length;li++){
+    const bc=id=>preds[id].length?preds[id].reduce((a,p)=>a+pos[p],0)/preds[id].length:pos[id];
+    layers[li].sort((a,b)=>bc(a)-bc(b));layers[li].forEach((id,i)=>pos[id]=i);
+  }
+  const chips={},h={};
+  order.forEach(b=>{chips[b.id]=Object.entries(b.taint_out||{}).filter(([n])=>!isTemp(n));h[b.id]=HEAD+b.instrs.length*ROW+(chips[b.id].length?FOOT:10)});
+  const lw=layers.map(l=>l.length*W+(l.length-1)*GAPX),maxLW=Math.max(W,...lw);
+  const P={};let y=PAD;
+  layers.forEach((l,li)=>{let x=PAD+(maxLW-lw[li])/2,mh=0;l.forEach(id=>{P[id]={x,y,h:h[id]};x+=W+GAPX;mh=Math.max(mh,h[id])});y+=mh+GAPY});
+  const leakI=new Set(d.violations.map(v=>v.sink_instr)),warnI=new Set(d.warnings.map(w=>w.instr)),status={};
+  order.forEach(b=>{let s='ok';for(let i=b.first;i<=b.last;i++){if(leakI.has(i)){s='bad';break}if(warnI.has(i))s='warn'}status[b.id]=s});
+  return{order,blk,bOf,back,P,maxLW,chips,leakI,status,width:PAD*2+maxLW+(back.size?30+back.size*16:0),height:y-GAPY+PAD};
+}
+
+function nodeSVG(b){
+  const p=M.P[b.id],ch=[...M.chips[b.id]];
+  let s=`<g class="node in ${M.status[b.id]}" style="animation-delay:${Math.round(p.y/M.height*360)}ms" data-b="${b.id}" transform="translate(${p.x},${p.y})" tabindex="0" role="button" aria-label="Block ${b.id}">`;
+  s+=`<rect class="card" width="${W}" height="${p.h}" rx="10"/><path class="hd" d="M0 10a10 10 0 0 1 10-10h${W-20}a10 10 0 0 1 10 10v${HEAD-10}h-${W}z"/><rect class="bar ${M.status[b.id]}" x="0" y="8" width="5" height="${p.h-16}" rx="2.5"/>`;
+  s+=`<text class="bid" x="18" y="19">${b.id}</text><text class="brange" x="${W-12}" y="19" text-anchor="end">instructions ${b.first}–${b.last}</text><line class="sep" x1="12" x2="${W-12}" y1="${HEAD}" y2="${HEAD}"/>`;
+  b.instrs.forEach((it,i)=>{
+    const y=HEAD+4+i*ROW,leak=M.leakI.has(it.index),r=leak?'leak':role(it.text);
+    s+=`<rect class="row ${r}" data-i="${it.index}" x="8" y="${y}" width="${W-16}" height="${ROW-2}" rx="4"/>`;
+    s+=`<text class="ix" x="14" y="${y+13}">${it.index}</text><text class="tx" x="40" y="${y+13}">${esc(trunc(it.text,30))}</text>`;
+    const tg=leak?'leak':TAG[r];
+    if(tg)s+=`<text class="tag ${leak?'leak':''}" x="${W-14}" y="${y+13}" text-anchor="end">${tg}</text>`;
+  });
+  let cx=14;const cy=HEAD+8+b.instrs.length*ROW;
+  for(let i=0;i<ch.length;i++){
+    const [n,m]=ch[i],ks=kinds(m),nm=n.split('#')[0],w=22+ks.length*11+nm.length*6.6;
+    if(cx+w>W-40&&i<ch.length){s+=`<text class="elab" x="${cx}" y="${cy+14}">+${ch.length-i} more</text>`;break}
+    s+=`<g class="chip"><title>${esc(n+': '+m)}</title><rect x="${cx}" y="${cy}" width="${w}" height="20" rx="10"/>`;
+    ks.forEach((k,j)=>s+=`<circle class="dot-${KC[k]}" cx="${cx+12+j*11}" cy="${cy+10}" r="4"/>`);
+    s+=`<text x="${cx+12+ks.length*11}" y="${cy+14}">${esc(nm)}</text></g>`;cx+=w+6;
+  }
+  return s+'</g>';
+}
+
+function draw(){
+  const out=[];let lane=0;
+  for(const b of M.order){
+    const br=b.succs.length===2&&/if_false/.test(b.instrs[b.instrs.length-1].text);
+    for(const s of b.succs){
+      const a=M.P[b.id],t=M.P[s];if(!t)continue;
+      let d,lab='',lx=0,ly=0;
+      if(M.back.has(b.id+'>'+s)){
+        const xr=PAD+M.maxLW+26+(lane++)*16,sx=a.x+W,sy=a.y+a.h/2,tx=t.x+W,ty=t.y+HEAD/2;
+        d=`M${sx} ${sy}C${xr} ${sy} ${xr} ${ty} ${tx} ${ty}`;lab='loops back';lx=sx+8;ly=sy-6;
+      }else{
+        const kind=br?(M.blk[s].first===b.last+1?'true':'false'):'';
+        const sx=a.x+(br?(kind==='true'?W*.3:W*.7):W/2),sy=a.y+a.h,tx=t.x+W/2,ty=t.y,k=Math.max(24,(ty-sy)/2);
+        d=`M${sx} ${sy}C${sx} ${sy+k} ${tx} ${ty-k} ${tx} ${ty}`;lab=kind;lx=sx+6;ly=sy+14;
+      }
+      out.push(`<path class="edge" data-e="${b.id}>${s}" d="${d}" marker-end="url(#m-def)"/>`);
+      if(lab)out.push(`<text class="elab" x="${lx}" y="${ly}">${lab}</text>`);
+    }
+  }
+  M.order.forEach(b=>out.push(nodeSVG(b)));
+  $('#vp').innerHTML=out.join('');
+}
+
+function route(a,b){
+  const prev={[a]:null},q=[a],r=[];
+  while(q.length){const x=q.shift();if(x===b)break;for(const s of M.blk[x].succs)if(!(s in prev)){prev[s]=x;q.push(s)}}
+  if(!(b in prev))return r;
+  for(let c=b;prev[c]!=null;c=prev[c])r.push(prev[c]+'>'+c);
+  return r;
+}
+
+function centerOnBlock(bid){
+  if(!bid||!M.P[bid])return;
+  const r=svg.getBoundingClientRect(),p=M.P[bid];
+  V.tx=r.width/2-(p.x+W/2)*V.k;
+  V.ty=r.height/2-(p.y+p.h/2)*V.k;
+  xf();
+}
+
+function applyState(){
+  const vi=S.v!=null?D.violations[S.v]:null,pb=new Set(),pi=new Set(),pe=new Set();
+  const activeStepInstr=(vi&&S.step!=null&&vi.path[S.step])?vi.path[S.step].instr:null;
+  let kind='def';
+  if(vi){
+    kind=KC[vi.kinds.split('|')[0]]||'def';
+    const seq=[];
+    vi.path.forEach(p=>{pi.add(p.instr);const b=M.bOf[p.instr];if(b&&seq[seq.length-1]!==b)seq.push(b)});
+    seq.forEach(b=>pb.add(b));
+    for(let i=0;i+1<seq.length;i++)route(seq[i],seq[i+1]).forEach(e=>{pe.add(e);e.split('>').forEach(x=>pb.add(x))});
+  }
+
+  const fb=$('#filterBar');
+  if(vi||S.focus){
+    const parts=[];
+    if(vi)parts.push(`Tracing leak to ${vi.sink}()`);
+    if(S.focus)parts.push(`Following ${S.focus.split('#')[0]}`);
+    $('#filterText').textContent=parts.join(' · ');
+    fb.hidden=false;
+  }else{
+    fb.hidden=true;
+  }
+
+  $$('.node').forEach(n=>{
+    const id=n.dataset.b,b=M.blk[id];let dim=!!vi&&!pb.has(id);
+    if(S.focus&&!((b.taint_in||{})[S.focus]||(b.taint_out||{})[S.focus]))dim=true;
+    n.classList.toggle('dim',dim);n.classList.toggle('sel',S.b===id);
+    n.querySelectorAll('.row').forEach(r=>{
+      const idx=+r.dataset.i;
+      r.classList.toggle('hot',pi.has(idx));
+      r.classList.toggle('step-active',activeStepInstr===idx);
+    });
+  });
+  $$('.edge').forEach(e=>{
+    const hot=pe.has(e.dataset.e);
+    e.classList.toggle('hot',hot);e.classList.toggle('dim',!!vi&&!hot);
+    ['sql','html','cmd'].forEach(c=>e.classList.toggle('k-'+c,hot&&kind===c));
+    e.setAttribute('marker-end','url(#m-'+(hot?kind:'def')+')');
+  });
+  $$('.pulse').forEach(x=>x.remove());
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)$$('.edge.hot').forEach(e=>{
+    const NS='http://www.w3.org/2000/svg',c=document.createElementNS(NS,'circle'),a=document.createElementNS(NS,'animateMotion');
+    c.setAttribute('r',5);c.setAttribute('class','pulse k-'+kind);
+    a.setAttribute('dur','1.8s');a.setAttribute('repeatCount','indefinite');a.setAttribute('path',e.getAttribute('d'));
+    c.appendChild(a);$('#vp').appendChild(c);
+  });
+
+  $$('.finding').forEach(f=>{
+    const isSel=f.dataset.v!==undefined&&+f.dataset.v===S.v;
+    f.classList.toggle('sel',isSel);
+    const body=f.querySelector('.fbody');
+    if(body)body.hidden=!isSel;
+    if(isSel){
+      f.querySelectorAll('.steps li').forEach((li,idx)=>li.classList.toggle('cur',idx===S.step));
+      const counter=f.querySelector('.step-count');
+      if(counter&&vi)counter.textContent=S.step!=null?`Step ${S.step+1} of ${vi.path.length}`:`${vi.path.length} steps`;
+    }
+  });
+}
+
+const pill=(n,m)=>`<span class="pill">${kinds(m).map(k=>`<i class="d ${KC[k]}"></i>`).join('')}${esc(n.split('#')[0])}<small>${kinds(m).join(', ')||'clean'}</small></span>`;
+
+function inspector(){
+  const el=$('#insp');
+  if(!S.b){el.innerHTML='<p class="empty">Click any block in the graph to inspect its instructions and taint state.</p>';return}
+  const b=M.blk[S.b],ti=b.taint_in||{},to=b.taint_out||{},show=n=>S.temps||!isTemp(n);
+  const list=o=>Object.entries(o).filter(([n])=>show(n)).map(([n,m])=>pill(n,m)).join('')||'<span class="empty">All values are clean.</span>';
+  const chg=[];
+  new Set([...Object.keys(ti),...Object.keys(to)]).forEach(n=>{
+    if(!show(n))return;const a=ti[n]||'CLEAN',c=to[n]||'CLEAN';if(a===c)return;
+    const nm=esc(n.split('#')[0]);
+    chg.push(a==='CLEAN'?`<b>${nm}</b> becomes tainted (${c.split('|').join(', ')})`:c==='CLEAN'?`<b>${nm}</b> is cleaned`:`<b>${nm}</b> changes from ${a.split('|').join(', ')} to ${c.split('|').join(', ')}`);
+  });
+  el.innerHTML=`<p class="chg"><b>${b.id}</b> runs instructions ${b.first}–${b.last} and flows to ${b.succs.length?b.succs.join(' and '):'program exit'}.</p>
+  <ul class="ilist">${b.instrs.map(i=>`<li class="${M.leakI.has(i.index)?'leak':''}"><span class="n">${i.index}</span><code>${esc(i.text)}</code><span class="l">line ${i.line}</span></li>`).join('')}</ul>
+  <h3>Tainted on entry</h3><div class="pills">${list(ti)}</div>
+  <h3>Tainted on exit</h3><div class="pills">${list(to)}</div>
+  <h3>What changes in ${b.id}</h3>${chg.length?chg.map(c=>`<p class="chg">${c}</p>`).join(''):'<p class="empty">No variable changes its taint state here.</p>'}`;
+}
+
+function findings(){
+  const n=D.violations.length,w=D.warnings.length;
+  $('#verdict').innerHTML=n?`<div class="verdict bad"><b>${n} unsafe flow${n>1?'s':''} blocked</b><span>Untrusted data reaches a sink without required sanitization. Click a finding below to step through it.</span></div>`
+    :`<div class="verdict ok"><b>All data flows are safe</b><span>No tainted value reaches a matching sink.${w?` ${w} redundant sanitizer warning${w>1?'s':''} below.`:''}</span></div>`;
+  let h='';
+  D.violations.forEach((v,i)=>{
+    h+=`<article class="finding" data-v="${i}">
+      <button class="fhead"><b>${esc(v.kinds.split('|').join(' & '))} data reaches <code>${esc(v.sink)}()</code></b><small>Line ${v.line}, column ${v.column} · Click to trace</small></button>
+      <div class="fbody" hidden>
+        <div class="step-nav">
+          <span class="step-count"></span>
+          <div><button class="sprev">← Prev</button> <button class="snext">Next →</button></div>
+        </div>
+        <ol class="steps">${v.path.map((p,idx)=>`<li data-s="${idx}"><div class="st-top"><span>Step ${idx+1} · ${M.bOf[p.instr]||''}</span><span>Line ${p.line}</span></div><code>${esc(p.text)}</code><span class="sn">${esc(p.note)}</span></li>`).join('')}</ol>
+      </div>
+    </article>`;
+  });
+  D.warnings.forEach((w,i)=>{h+=`<article class="finding w" data-w="${i}"><button class="fhead"><b>${esc(w.message)}</b><small>Line ${w.line}, column ${w.column} · Click to locate block</small></button></article>`});
+  $('#find').innerHTML=h||'<p class="empty">No leaks or warnings to report.</p>';
+}
+
+function focusOpts(){
+  const names=new Set();
+  D.blocks.forEach(b=>[b.taint_in,b.taint_out].forEach(o=>Object.keys(o||{}).forEach(n=>{if(!isTemp(n))names.add(n)})));
+  $('#focus').innerHTML='<option value="">All variables</option>'+[...names].map(n=>`<option value="${esc(n)}">${esc(n.split('#')[0])} (${esc(n)})</option>`).join('');
+}
+
+const svg=$('#svg'),xf=()=>$('#vp').setAttribute('transform',`translate(${V.tx} ${V.ty}) scale(${V.k})`);
+function fit(){
+  if(!M)return;
+  const r=svg.getBoundingClientRect(),k=Math.min(r.width/M.width,r.height/M.height,1.15);
+  V={k,tx:(r.width-M.width*k)/2,ty:Math.max(54,(r.height-M.height*k)/2)};xf();
+}
+function zoom(f,cx,cy){
+  const r=svg.getBoundingClientRect(),mx=cx-r.left,my=cy-r.top,nk=Math.min(2.5,Math.max(.2,V.k*f)),g=nk/V.k;
+  V.tx=mx-(mx-V.tx)*g;V.ty=my-(my-V.ty)*g;V.k=nk;xf();
+}
+const sync=()=>{applyState();inspector()};
+
+function selectStep(viIdx,stepIdx){
+  const v=D.violations[viIdx];if(!v)return;
+  S.v=viIdx;
+  S.step=Math.max(0,Math.min(v.path.length-1,stepIdx));
+  const bid=M.bOf[v.path[S.step].instr];
+  if(bid){S.b=bid;centerOnBlock(bid)}
+  sync();
+}
+
+function load(d,name){
+  if(!d||!Array.isArray(d.blocks)||!d.blocks.length||!Array.isArray(d.violations)||!Array.isArray(d.warnings)){toast(BAD);return}
+  D=d;S={b:null,v:null,step:null,focus:'',temps:$('#temps').checked,tab:'findings'};M=build(d);
+  $('#fname').textContent=name||(d.file||'').split(/[\\/]/).pop()||'untitled';
+  $('#sb').textContent=d.blocks.length;
+  $('#si').textContent=d.blocks.reduce((a,b)=>a+b.last-b.first+1,0);
+  $('#sp').textContent=d.iterations;
+  draw();findings();focusOpts();
+  S.v=d.violations.length?0:null;
+  S.step=d.violations.length?0:null;
+  setTab('findings');
+  inspector();applyState();fit();
+}
+
+async function compileAndVisualize(filename){
+  const code=$('#codeInput').value;
+  const errBox=$('#edError');
+  const btn=$('#runBtn');
+  errBox.hidden=true;
+  if(!serverOnline){
+    toast('Start the local server with: python web/server.py');
+    return;
+  }
+  btn.disabled=true;btn.textContent='Compiling…';
+  try{
+    const res=await fetch('/api/analyze',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code,filename:filename||'playground.tl'})
+    });
+    const out=await res.json();
+    if(out.ok&&out.data){
+      load(out.data,out.data.file);
+    }else{
+      errBox.textContent=out.error||'Compilation failed.';
+      errBox.hidden=false;
+    }
+  }catch(e){
+    errBox.textContent='Could not reach local server: '+e.message;
+    errBox.hidden=false;
+  }finally{
+    btn.disabled=false;btn.textContent='Compile & Visualize';
+  }
+}
+
+$('#tabFindings').onclick=()=>setTab('findings');
+$('#tabBlock').onclick=()=>setTab('block');
+
+$('#toggleEditor').onclick=()=>{
+  const m=$('#mainGrid');
+  const hidden=m.classList.toggle('no-editor');
+  $('#toggleEditor').textContent=hidden?'Show Editor':'Hide Editor';
+  setTimeout(fit,50);
+};
+
+$('#sampleSel').onchange=e=>{
+  const s=CODE_SAMPLES[e.target.value];
+  if(!s)return;
+  $('#codeInput').value=s.code;
+  if(serverOnline)compileAndVisualize(s.file);
+};
+$('#runBtn').onclick=()=>compileAndVisualize('playground.tl');
+$('#codeInput').addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();compileAndVisualize('playground.tl')}
+});
+
+svg.addEventListener('click',e=>{
+  const n=e.target.closest('.node');
+  if(n){S.b=n.dataset.b;setTab('block');sync()}
+});
+svg.addEventListener('keydown',e=>{
+  const n=e.target.closest('.node');
+  if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();S.b=n.dataset.b;setTab('block');sync()}
+});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{if(e.target.closest('.node'))return;drag={x:e.clientX,y:e.clientY,tx:V.tx,ty:V.ty,m:false};svg.setPointerCapture(e.pointerId);svg.classList.add('grab')});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.m=true;V.tx=drag.tx+dx;V.ty=drag.ty+dy;xf()});
+svg.addEventListener('pointerup',()=>{if(drag&&!drag.m){S.b=null;sync()}drag=null;svg.classList.remove('grab')});
+svg.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+const mid=()=>{const r=svg.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+$('#zi').onclick=()=>zoom(1.25,...mid());$('#zo').onclick=()=>zoom(.8,...mid());$('#zf').onclick=fit;
+addEventListener('resize',()=>M&&fit());
+
+$('#find').addEventListener('click',e=>{
+  const f=e.target.closest('.finding');if(!f)return;
+  if(e.target.closest('.fhead')){
+    if(f.dataset.v!==undefined){
+      const idx=+f.dataset.v;
+      if(S.v===idx){S.v=null;S.step=null}
+      else{S.v=idx;S.step=0;const bid=M.bOf[D.violations[idx].path[0].instr];if(bid)S.b=bid}
+      sync();
+    }else{
+      S.v=null;S.step=null;
+      S.b=M.bOf[D.warnings[+f.dataset.w].instr]||null;
+      if(S.b){centerOnBlock(S.b);setTab('block')}
+      sync();
+    }
+    return;
+  }
+  const li=e.target.closest('.steps li');
+  if(li&&f.dataset.v!==undefined){selectStep(+f.dataset.v,+li.dataset.s);return}
+  if(e.target.closest('.sprev')&&S.v!=null){selectStep(S.v,(S.step||0)-1);return}
+  if(e.target.closest('.snext')&&S.v!=null){selectStep(S.v,(S.step==null?0:S.step+1));return}
+});
+
+$('#clearFilter').onclick=()=>{S.v=null;S.step=null;S.focus='';$('#focus').value='';sync();fit()};
+$('#focus').onchange=e=>{S.focus=e.target.value;applyState()};
+$('#temps').onchange=e=>{S.temps=e.target.checked;inspector()};
+$('#helpBtn').onclick=()=>$('#helpDlg').showModal();
+$('#helpClose').onclick=()=>$('#helpDlg').close();
+
+/* Initialize */
+$('#codeInput').value=CODE_SAMPLES.loop_leak.code;
+fetch('/api/health').then(r=>r.json()).then(h=>{
+  if(h&&h.ok){
+    serverOnline=true;
+    compileAndVisualize(CODE_SAMPLES.loop_leak.file);
+  }else{
+    $('#offlineNote').hidden=false;
+    load(FALLBACK_JSON,'loop_leak.tl');
+  }
+}).catch(()=>{
+  $('#offlineNote').hidden=false;
+  load(FALLBACK_JSON,'loop_leak.tl');
+});
+</script>
+</body>
+</html>

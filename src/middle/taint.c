@@ -3,6 +3,33 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define MAX_PC_DEPTH 64
+
+typedef struct PCState {
+    int depth;
+    unsigned masks[MAX_PC_DEPTH];
+    int origins[MAX_PC_DEPTH];
+} PCState;
+
+static unsigned pc_combined_mask(const PCState *pc)
+{
+    unsigned m = TAINT_NONE;
+    for (int i = 0; i < pc->depth; ++i) {
+        m |= pc->masks[i];
+    }
+    return m;
+}
+
+static int pc_first_origin(const PCState *pc)
+{
+    for (int i = pc->depth - 1; i >= 0; --i) {
+        if (pc->masks[i] != TAINT_NONE && pc->origins[i] >= 0) {
+            return pc->origins[i];
+        }
+    }
+    return -1;
+}
+
 static int operand_slot(Operand op, int num_symbols)
 {
     if (op.kind == OPERAND_SYMBOL && op.id > 0) {
@@ -96,6 +123,9 @@ static void build_leak_path(const CFG *cfg, const SemanticContext *sem,
         } else if (ci->op == IR_CALL_SANITIZE) {
             snprintf(rev[count].note, sizeof(rev[count].note),
                      "partially sanitized by '%s'", ci->callee ? ci->callee : "sanitize");
+        } else if (ci->op == IR_PC_PUSH) {
+            snprintf(rev[count].note, sizeof(rev[count].note),
+                     "implicit flow from branch condition");
         } else if (ci->op == IR_COPY) {
             snprintf(rev[count].note, sizeof(rev[count].note), "copied here");
         } else {
@@ -121,6 +151,7 @@ static void build_leak_path(const CFG *cfg, const SemanticContext *sem,
 
 static void apply_block_transfer(const CFG *cfg, int block_idx, int num_symbols,
                                  unsigned *state_mask, int *state_origin,
+                                 PCState *pc,
                                  int *instr_prev_origin,
                                  int record_diagnostics,
                                  const SemanticContext *sem,
@@ -139,6 +170,23 @@ static void apply_block_transfer(const CFG *cfg, int block_idx, int num_symbols,
         int ro = (rslot >= 0) ? state_origin[rslot] : -1;
 
         switch (ins->op) {
+            case IR_PC_PUSH:
+                if (pc->depth < MAX_PC_DEPTH) {
+                    pc->masks[pc->depth] = lm;
+                    pc->origins[pc->depth] = (lm != TAINT_NONE) ? i : -1;
+                    if (lm != TAINT_NONE && instr_prev_origin != NULL) {
+                        instr_prev_origin[i] = lo;
+                    }
+                    pc->depth++;
+                }
+                break;
+
+            case IR_PC_POP:
+                if (pc->depth > 0) {
+                    pc->depth--;
+                }
+                break;
+
             case IR_CALL_INPUT:
                 if (dst >= 0) {
                     state_mask[dst] = ins->taint_mask;
@@ -180,10 +228,13 @@ static void apply_block_transfer(const CFG *cfg, int block_idx, int num_symbols,
 
             case IR_COPY:
                 if (dst >= 0) {
-                    state_mask[dst] = lm;
-                    if (lm != TAINT_NONE) {
+                    unsigned pcm = pc_combined_mask(pc);
+                    unsigned new_m = lm | pcm;
+                    state_mask[dst] = new_m;
+                    if (new_m != TAINT_NONE) {
                         state_origin[dst] = i;
-                        if (instr_prev_origin != NULL) instr_prev_origin[i] = lo;
+                        int chosen = (lm != TAINT_NONE) ? lo : pc_first_origin(pc);
+                        if (instr_prev_origin != NULL) instr_prev_origin[i] = chosen;
                     } else {
                         state_origin[dst] = -1;
                     }
@@ -266,6 +317,7 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
     res->in_mask = (unsigned **)calloc((size_t)bcount, sizeof(unsigned *));
     res->out_mask = (unsigned **)calloc((size_t)bcount, sizeof(unsigned *));
     int **out_origin = (int **)calloc((size_t)bcount, sizeof(int *));
+    PCState *out_pc = (PCState *)calloc((size_t)bcount, sizeof(PCState));
     int *instr_prev_origin = (int *)malloc((size_t)cfg->instr_count * sizeof(int));
 
     for (int i = 0; i < cfg->instr_count; ++i) {
@@ -278,6 +330,9 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
         out_origin[b] = (int *)malloc((size_t)slot_count * sizeof(int));
         for (int s = 0; s < slot_count; ++s) {
             out_origin[b][s] = -1;
+        }
+        for (int d = 0; d < MAX_PC_DEPTH; ++d) {
+            out_pc[b].origins[d] = -1;
         }
     }
 
@@ -307,6 +362,10 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
             tmp_origin[s] = -1;
         }
 
+        PCState tmp_pc;
+        memset(&tmp_pc, 0, sizeof(tmp_pc));
+        for (int d = 0; d < MAX_PC_DEPTH; ++d) tmp_pc.origins[d] = -1;
+
         /* Join IN(B) = union (bitwise OR) of OUT(P) over predecessors P */
         for (int p = 0; p < bb->pred_count; ++p) {
             int pred = bb->preds[p];
@@ -319,11 +378,20 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
                     }
                 }
             }
+            if (out_pc[pred].depth > tmp_pc.depth) {
+                tmp_pc.depth = out_pc[pred].depth;
+            }
+            for (int d = 0; d < out_pc[pred].depth; ++d) {
+                tmp_pc.masks[d] |= out_pc[pred].masks[d];
+                if (tmp_pc.origins[d] < 0 && out_pc[pred].origins[d] >= 0) {
+                    tmp_pc.origins[d] = out_pc[pred].origins[d];
+                }
+            }
         }
 
         memcpy(res->in_mask[b], tmp_mask, (size_t)slot_count * sizeof(unsigned));
 
-        apply_block_transfer(cfg, b, num_symbols, tmp_mask, tmp_origin,
+        apply_block_transfer(cfg, b, num_symbols, tmp_mask, tmp_origin, &tmp_pc,
                              instr_prev_origin, 0, sem, res);
 
         /* Monotone join into OUT[B] ensures termination even with partial sanitizers in loops */
@@ -338,6 +406,20 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
                 changed = 1;
             } else if (res->out_mask[b][s] != TAINT_NONE && out_origin[b][s] < 0 && tmp_origin[s] >= 0) {
                 out_origin[b][s] = tmp_origin[s];
+            }
+        }
+        if (tmp_pc.depth > out_pc[b].depth) {
+            out_pc[b].depth = tmp_pc.depth;
+            changed = 1;
+        }
+        for (int d = 0; d < tmp_pc.depth; ++d) {
+            unsigned new_pm = out_pc[b].masks[d] | tmp_pc.masks[d];
+            if (new_pm != out_pc[b].masks[d]) {
+                out_pc[b].masks[d] = new_pm;
+                changed = 1;
+            }
+            if (out_pc[b].origins[d] < 0 && tmp_pc.origins[d] >= 0) {
+                out_pc[b].origins[d] = tmp_pc.origins[d];
             }
         }
 
@@ -356,6 +438,10 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
     /* Final pass after fixed point: record violations and redundant sanitize warnings */
     for (int b = 0; b < bcount; ++b) {
         const BasicBlock *bb = &cfg->blocks[b];
+        PCState tmp_pc;
+        memset(&tmp_pc, 0, sizeof(tmp_pc));
+        for (int d = 0; d < MAX_PC_DEPTH; ++d) tmp_pc.origins[d] = -1;
+
         for (int s = 0; s < slot_count; ++s) {
             tmp_mask[s] = res->in_mask[b][s];
             tmp_origin[s] = -1;
@@ -367,8 +453,17 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
                     tmp_origin[s] = out_origin[pred][s];
                 }
             }
+            if (out_pc[pred].depth > tmp_pc.depth) {
+                tmp_pc.depth = out_pc[pred].depth;
+            }
+            for (int d = 0; d < out_pc[pred].depth; ++d) {
+                tmp_pc.masks[d] |= out_pc[pred].masks[d];
+                if (tmp_pc.origins[d] < 0 && out_pc[pred].origins[d] >= 0) {
+                    tmp_pc.origins[d] = out_pc[pred].origins[d];
+                }
+            }
         }
-        apply_block_transfer(cfg, b, num_symbols, tmp_mask, tmp_origin,
+        apply_block_transfer(cfg, b, num_symbols, tmp_mask, tmp_origin, &tmp_pc,
                              instr_prev_origin, 1, sem, res);
     }
 
@@ -376,6 +471,7 @@ int taint_analyze(const CFG *cfg, const IRProgram *ir, const SemanticContext *se
         free(out_origin[b]);
     }
     free(out_origin);
+    free(out_pc);
     free(instr_prev_origin);
     free(tmp_mask);
     free(tmp_origin);

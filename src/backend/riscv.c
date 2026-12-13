@@ -233,6 +233,8 @@ void riscv_emit(const IRProgram *ir, const SemanticContext *sem, FILE *out)
                 break;
 
             case IR_LABEL:
+            case IR_PC_PUSH:
+            case IR_PC_POP:
                 break;
         }
     }

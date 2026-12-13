@@ -132,12 +132,14 @@ static void translate_if(IRProgram *ir, const Ast *stmt)
     unsigned end_label = ir_fresh_label(ir);
 
     Operand cond = translate_expr(ir, stmt->a);
+    ir_emit_pc_push(ir, cond, stmt->a->pos);
     ir_emit_branch_false(ir, cond, else_label, stmt->pos);
     translate_stmt(ir, stmt->b);
     ir_emit_jump(ir, end_label, stmt->pos);
     ir_emit_label(ir, else_label, stmt->pos);
     translate_stmt(ir, stmt->c);
     ir_emit_label(ir, end_label, stmt->pos);
+    ir_emit_pc_pop(ir, stmt->pos);
 }
 
 static void translate_while(IRProgram *ir, const Ast *stmt)
@@ -150,7 +152,9 @@ static void translate_while(IRProgram *ir, const Ast *stmt)
     ir_emit_label(ir, test_label, stmt->pos);
     Operand cond = translate_expr(ir, stmt->a);
     ir_emit_branch_false(ir, cond, end_label, stmt->pos);
+    ir_emit_pc_push(ir, cond, stmt->a->pos);
     translate_stmt(ir, stmt->b);
+    ir_emit_pc_pop(ir, stmt->pos);
     ir_emit_jump(ir, test_label, stmt->pos);
     ir_emit_label(ir, end_label, stmt->pos);
 }

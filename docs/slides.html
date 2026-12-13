@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TaintLang — Presentation Slides (UM6P College of Computing)</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --stage-bg: #e5e7eb;
+    --ink: #18181b;
+    --ink-soft: #3f3f46;
+    --muted: #71717a;
+    --rule: #e4e4e7;
+    --rule-strong: #d4d4d8;
+    --surface: #fafafa;
+    --surface-code: #f4f4f5;
+    --um6p: #d14424;
+    --um6p-soft: #fef2ef;
+    --teal: #0f766e;
+    --teal-soft: #f0fdfa;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --violet: #6d28d9;
+    --violet-soft: #f5f3ff;
+    --crimson: #b91c1c;
+    --crimson-soft: #fef2f2;
+    --sans: "Segoe UI Variable Display", "Inter", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--stage-bg); color: var(--ink);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .deck-shell {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px 18px 62px;
+  }
+
+  .slide {
+    display: none;
+    position: relative;
+    width: 1280px; height: 720px;
+    background: var(--bg);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.16), 0 2px 10px rgba(0, 0, 0, 0.06);
+    padding: 34px 60px 58px;
+    flex-direction: column;
+    overflow: hidden;
+    transform-origin: center center;
+  }
+  .slide.active { display: flex; }
+
+  .s-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; border-bottom: 1.5px solid var(--ink);
+    margin-bottom: 18px; flex-shrink: 0;
+  }
+  .s-kicker {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13.5px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--um6p);
+  }
+  .s-kicker .sec-dot { width: 9px; height: 9px; background: var(--um6p); display: inline-block; }
+  .s-logo { height: 32px; width: auto; display: block; }
+
+  h1.cover-title {
+    margin: 0; font-size: 82px; font-weight: 800;
+    letter-spacing: -0.04em; line-height: 0.98; color: var(--ink);
+  }
+  h2.s-title {
+    margin: 0 0 10px; font-size: 35px; font-weight: 750;
+    letter-spacing: -0.025em; line-height: 1.14; color: var(--ink);
+  }
+  p.s-lead {
+    margin: 0 0 16px; font-size: 18.5px; line-height: 1.46;
+    color: var(--ink-soft); max-width: 95%;
+  }
+  h3 { margin: 0 0 10px; font-size: 20px; font-weight: 700; color: var(--ink); }
+  p, li { font-size: 17.5px; line-height: 1.52; color: var(--ink-soft); margin: 0; }
+  ul, ol { margin: 8px 0 0; padding-left: 22px; }
+  li { margin-bottom: 10px; }
+  li strong { color: var(--ink); }
+
+  /* Vertically centered body so slides never look empty at the bottom */
+  .s-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  .s-foot {
+    position: absolute; left: 60px; right: 60px; bottom: 18px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 10px; border-top: 1px solid var(--rule);
+    font-size: 13px; color: var(--muted);
+  }
+  .s-num { font-family: var(--mono); font-weight: 700; font-size: 14px; color: var(--ink); }
+  .s-num span { color: var(--um6p); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+  .grid-asym { display: grid; grid-template-columns: 0.92fr 1.28fr; gap: 34px; align-items: center; }
+  .grid-asym-rev { display: grid; grid-template-columns: 1.22fr 0.98fr; gap: 34px; align-items: center; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; align-items: stretch; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+
+  .rule-col { border-left: 1.5px solid var(--rule-strong); padding-left: 28px; }
+  .top-accent { border-top: 3.5px solid var(--ink); padding-top: 14px; }
+  .top-accent.um6p { border-top-color: var(--um6p); }
+  .top-accent.teal { border-top-color: var(--teal); }
+  .top-accent.amber { border-top-color: var(--amber); }
+  .top-accent.crimson { border-top-color: var(--crimson); }
+
+  pre {
+    margin: 0; padding: 15px 18px;
+    background: var(--surface-code);
+    border: 1px solid var(--rule); border-left: 4px solid var(--ink);
+    border-radius: 4px; font-family: var(--mono);
+    font-size: 15.5px; line-height: 1.54; color: var(--ink);
+    white-space: pre; overflow: hidden;
+  }
+  pre.sm { font-size: 14px; line-height: 1.46; padding: 13px 16px; }
+  pre.um6p { border-left-color: var(--um6p); }
+  pre.teal { border-left-color: var(--teal); }
+  pre.crimson { border-left-color: var(--crimson); background: var(--crimson-soft); border-color: #fecaca; }
+  code {
+    font-family: var(--mono); font-size: 0.9em;
+    background: var(--surface-code); padding: 1px 6px; border-radius: 3px; color: var(--ink);
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .kw { color: var(--um6p); font-weight: 700; }
+  .cm { color: var(--muted); font-style: italic; }
+  .fn { color: var(--teal); font-weight: 600; }
+  .er { color: var(--crimson); font-weight: 700; }
+
+  .callout {
+    padding: 14px 18px; border-radius: 4px;
+    border: 1px solid var(--rule); border-left: 4px solid var(--um6p);
+    background: var(--um6p-soft); font-size: 16.5px; line-height: 1.48;
+    color: var(--ink); margin-top: 16px;
+  }
+  .callout.teal { background: var(--teal-soft); border-color: #99f6e4; border-left-color: var(--teal); }
+
+  table.sw-table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  table.sw-table th {
+    text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--ink);
+    font-weight: 700; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink);
+  }
+  table.sw-table td {
+    padding: 9px 12px; border-bottom: 1px solid var(--rule); color: var(--ink-soft); vertical-align: top;
+  }
+  table.sw-table tr:last-child td { border-bottom: 1.5px solid var(--ink); }
+
+  .tag {
+    display: inline-block; padding: 3px 9px; border-radius: 3px;
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+  }
+  .tag-sql { background: var(--crimson-soft); color: var(--crimson); border: 1px solid #fecaca; }
+  .tag-html { background: var(--violet-soft); color: var(--violet); border: 1px solid #ddd6fe; }
+  .tag-cmd { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+
+  .formula-box {
+    padding: 14px 20px; background: var(--surface);
+    border: 1px solid var(--rule-strong); border-radius: 4px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 20px; text-align: center; color: var(--ink);
+  }
+
+  .metric-col { border-top: 4px solid var(--um6p); padding-top: 14px; }
+  .metric-num { font-size: 58px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--ink); }
+  .metric-num span { color: var(--um6p); }
+  .metric-label { margin-top: 10px; font-size: 15.5px; color: var(--muted); line-height: 1.4; }
+
+  /* Fitted Screenshot Frame */
+  .shot-frame {
+    width: 100%;
+    height: 455px;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.09);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 6px;
+  }
+  .shot-frame img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 4px;
+    display: block;
+  }
+
+  /* Cover & Closing */
+  .cover-slide { padding: 50px 64px 56px; justify-content: space-between; }
+  .cover-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .cover-logo { height: 60px; width: auto; }
+  .cover-meta-right {
+    text-align: right; font-size: 14px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); line-height: 1.6;
+  }
+  .cover-main { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 44px; align-items: end; }
+  .cover-accent-bar { width: 72px; height: 6px; background: var(--um6p); margin-bottom: 20px; }
+  .cover-sub { margin: 18px 0 0; font-size: 25px; font-weight: 400; color: var(--ink-soft); line-height: 1.35; }
+  .cover-authors { border-left: 3.5px solid var(--um6p); padding-left: 22px; }
+  .cover-authors .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 6px; }
+  .cover-authors .names { font-size: 24px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+  .cover-authors .affil { margin-top: 10px; font-size: 15.5px; color: var(--ink-soft); line-height: 1.45; }
+  .cover-pipeline {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 15px 22px; background: var(--surface);
+    border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink);
+    font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--ink);
+  }
+  .cover-pipeline .arr { color: var(--um6p); font-weight: 800; }
+
+  .controls {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; background: rgba(24, 24, 27, 0.92); color: #fff;
+    border-radius: 999px; font-size: 13px; z-index: 40;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+  }
+  .controls button {
+    background: transparent; border: 1px solid rgba(255,255,255,0.22); color: #fff;
+    padding: 4px 11px; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .controls button:hover { background: rgba(255,255,255,0.14); }
+  .controls .c-counter { font-family: var(--mono); font-size: 12.5px; padding: 0 8px; color: #e4e4e7; }
+
+  .overview-overlay {
+    position: fixed; inset: 0; background: rgba(24, 24, 27, 0.95);
+    z-index: 60; display: none; overflow: auto; padding: 28px 36px 80px;
+  }
+  .overview-overlay.open { display: block; }
+  .overview-head { display: flex; justify-content: space-between; align-items: center; color: #fff; margin-bottom: 20px; }
+  .overview-head h2 { margin: 0; font-size: 18px; }
+  .overview-head button { background: var(--um6p); border: 0; color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font: inherit; }
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .ov-item { background: #fff; color: var(--ink); border-radius: 6px; padding: 12px 14px; cursor: pointer; border: 2px solid transparent; }
+  .ov-item:hover { border-color: var(--um6p); }
+  .ov-item.cur { border-color: var(--um6p); background: var(--um6p-soft); }
+  .ov-num { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--um6p); }
+  .ov-title { font-size: 14px; font-weight: 700; margin-top: 4px; }
+
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { background: #fff; overflow: visible; height: auto; }
+    .controls, .overview-overlay { display: none !important; }
+    .deck-shell { position: static; display: block; padding: 0; }
+    .slide { display: flex !important; transform: none !important; box-shadow: none; page-break-after: always; break-after: page; }
+  }
+</style>
+</head>
+<body>
+
+<div class="deck-shell" id="deckShell">
+
+<!-- SLIDE 1: COVER -->
+<section class="slide cover-slide active" data-title="TaintLang — Title">
+  <div class="cover-top">
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="cover-logo" />
+    <div class="cover-meta-right">Module: Compilateurs<br />School of Computer Science · CI2</div>
+  </div>
+  <div class="cover-main">
+    <div>
+      <div class="cover-accent-bar"></div>
+      <h1 class="cover-title">TaintLang</h1>
+      <p class="cover-sub">A compiler that refuses to compile<br />unsafe data flows.</p>
+    </div>
+    <div class="cover-authors">
+      <div class="label">Presented By</div>
+      <div class="names">Salim Qadda<br />Salma Ammari</div>
+      <div class="affil">CI2 — School of Computer Science<br />UM6P College of Computing</div>
+    </div>
+  </div>
+  <div>
+    <div class="cover-pipeline">
+      <span>Flex</span><span class="arr">&rarr;</span>
+      <span>Bison</span><span class="arr">&rarr;</span>
+      <span>Sema</span><span class="arr">&rarr;</span>
+      <span>MiniIR</span><span class="arr">&rarr;</span>
+      <span>CFG</span><span class="arr">&rarr;</span>
+      <span style="color:var(--um6p)">Bitmask Taint Analysis</span><span class="arr">&rarr;</span>
+      <span>Interpreter &amp; RV32IM</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted);">
+      <span>Project Defense · Compilateurs</span>
+      <span class="s-num"></span>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 2: MOTIVATION -->
+<section class="slide" data-title="Motivation: Why Types Aren't Enough">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>01 / Motivation</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Why Standard Type Checkers Miss Injection Bugs</h2>
+  <p class="s-lead">Conventional compilers verify <strong>syntax</strong> and <strong>types</strong>, but remain blind to <em>data provenance</em>—where a value came from and whether it can be trusted.</p>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>What a normal compiler sees</h3>
+        <pre class="um6p"><code><span class="kw">let</span> age = 25;         <span class="cm">// type: int</span>
+<span class="kw">let</span> uid = <span class="fn">input</span>();    <span class="cm">// type: int</span>
+
+<span class="fn">query</span>(age);           <span class="cm">// int &rarr; OK</span>
+<span class="fn">query</span>(uid);           <span class="cm">// int &rarr; OK (unsafe!)</span></code></pre>
+      </div>
+      <div class="rule-col">
+        <h3>The Core Security Gap</h3>
+        <ul>
+          <li>Hardcoded constants and untrusted user input share the exact same static type (<code>int</code>).</li>
+          <li>Because types match, the program compiles cleanly and ships to production.</li>
+          <li><strong>TaintLang's goal:</strong> move this check into the compiler and refuse to generate code when untrusted data reaches a dangerous sink.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 3: THREE INJECTION CLASSES -->
+<section class="slide" data-title="Three Injection Classes">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>01 / Motivation</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Three Real-World Vulnerability Classes We Model</h2>
+  <p class="s-lead">Every injection attack follows the same pattern: untrusted input reaches a sensitive sink without passing through the matching sanitizer.</p>
+  <div class="s-body">
+    <div class="grid-3">
+      <div style="border-top:4px solid var(--crimson);background:var(--crimson-soft);padding:24px;border-radius:4px;">
+        <span class="tag tag-sql">SQL</span>
+        <h3 style="margin-top:14px;">SQL Injection</h3>
+        <p>Untrusted data reaches a database command (<code>query</code>) without SQL escaping.</p>
+        <p style="margin-top:14px;font-size:15px;"><strong>Sanitizer:</strong> <code>sanitize_sql(x)</code></p>
+      </div>
+      <div style="border-top:4px solid var(--violet);background:var(--violet-soft);padding:24px;border-radius:4px;">
+        <span class="tag tag-html">HTML</span>
+        <h3 style="margin-top:14px;">Cross-Site Scripting</h3>
+        <p>Untrusted data reaches an HTML renderer (<code>render</code>) without HTML escaping.</p>
+        <p style="margin-top:14px;font-size:15px;"><strong>Sanitizer:</strong> <code>sanitize_html(x)</code></p>
+      </div>
+      <div style="border-top:4px solid var(--amber);background:var(--amber-soft);padding:24px;border-radius:4px;">
+        <span class="tag tag-cmd">CMD</span>
+        <h3 style="margin-top:14px;">Command Injection</h3>
+        <p>Untrusted data reaches a shell execution primitive (<code>exec</code>) without cleaning.</p>
+        <p style="margin-top:14px;font-size:15px;"><strong>Sanitizer:</strong> <code>sanitize_cmd(x)</code></p>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 4: THREE SECURITY ROLES -->
+<section class="slide" data-title="Sources, Sanitizers, Sinks">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>01 / Security Model</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">The Three Security Roles in TaintLang</h2>
+  <p class="s-lead">Every security-relevant built-in function belongs to one of three explicit roles.</p>
+  <div class="s-body">
+    <div class="grid-3">
+      <div class="top-accent amber">
+        <h3>1. Sources</h3>
+        <p style="margin-bottom:14px;">Introduce untrusted external data into the program.</p>
+        <pre><code><span class="fn">input</span>()
+<span class="cm">// returns int</span>
+<span class="cm">// sets SQL|HTML|CMD</span></code></pre>
+      </div>
+      <div class="top-accent teal">
+        <h3>2. Sanitizers</h3>
+        <p style="margin-bottom:14px;">Clear all taint or one specific vulnerability kind.</p>
+        <pre class="teal"><code><span class="fn">sanitize</span>(x)      <span class="cm">// all</span>
+<span class="fn">sanitize_sql</span>(x)  <span class="cm">// SQL</span>
+<span class="fn">sanitize_html</span>(x) <span class="cm">// HTML</span>
+<span class="fn">sanitize_cmd</span>(x)  <span class="cm">// CMD</span></code></pre>
+      </div>
+      <div class="top-accent crimson">
+        <h3>3. Sinks</h3>
+        <p style="margin-bottom:14px;">Refuse arguments carrying matching taint bits.</p>
+        <pre class="crimson"><code><span class="fn">query</span>(x)   <span class="cm">// SQL</span>
+<span class="fn">render</span>(x)  <span class="cm">// HTML</span>
+<span class="fn">exec</span>(x)    <span class="cm">// CMD</span></code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 5: FLOW SENSITIVITY & PRINT -->
+<section class="slide" data-title="Flow Sensitivity & Debugging">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>01 / Security Model</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Flow-Sensitive Tracking &amp; Debugging with <code>print</code></h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>Example in TaintLang</h3>
+        <pre class="um6p"><code><span class="kw">let</span> x = <span class="fn">input</span>();   <span class="cm">// x is tainted</span>
+<span class="kw">print</span> x;           <span class="cm">// OK: print is not a sink</span>
+
+x = 5;             <span class="cm">// x is now CLEAN!</span>
+<span class="fn">query</span>(x);          <span class="cm">// OK</span></code></pre>
+      </div>
+      <div class="rule-col">
+        <h3>Two Deliberate Design Choices</h3>
+        <ul>
+          <li><strong>Flow-sensitive:</strong> A variable's taint is not permanent—it changes at every assignment. Overwriting <code>x</code> with a clean constant immediately cleans <code>x</code>.</li>
+          <li><strong><code>print</code> is not a sink:</strong> Programmers can display tainted values during debugging without blocking compilation.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 6: ARCHITECTURE PIPELINE -->
+<section class="slide" data-title="Three-Stage Compiler Pipeline">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>02 / Architecture</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Three-Stage Compiler Pipeline</h2>
+  <p class="s-lead">Extending the course's MiniLang pipeline with a security-aware middle end, an RV32IM back end, and a live browser playground.</p>
+  <div class="s-body">
+    <svg viewBox="0 0 1160 210" width="100%" aria-label="TaintLang pipeline">
+      <defs>
+        <marker id="arr-blk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#18181b" /></marker>
+        <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d14424" /></marker>
+      </defs>
+      <rect x="4" y="30" width="145" height="140" rx="5" fill="#fafafa" stroke="#18181b" stroke-width="1.6"/>
+      <text x="76" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#71717a">INPUT</text>
+      <text x="76" y="102" text-anchor="middle" font-size="21" font-weight="700" fill="#18181b">Source</text>
+      <text x="76" y="134" text-anchor="middle" font-family="monospace" font-size="15" fill="#52525b">prog.tl</text>
+      <line x1="149" y1="100" x2="196" y2="100" stroke="#18181b" stroke-width="2" marker-end="url(#arr-blk)"/>
+
+      <rect x="200" y="30" width="250" height="140" rx="5" fill="#ffffff" stroke="#18181b" stroke-width="1.8"/>
+      <rect x="200" y="30" width="250" height="7" fill="#18181b"/>
+      <text x="325" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#71717a">FRONT END</text>
+      <text x="325" y="102" text-anchor="middle" font-size="20" font-weight="700" fill="#18181b">Flex · Bison · Sema</text>
+      <text x="325" y="134" text-anchor="middle" font-size="14" fill="#52525b">Tokens &rarr; AST &rarr; Annotated</text>
+      <line x1="450" y1="100" x2="496" y2="100" stroke="#d14424" stroke-width="2.4" marker-end="url(#arr-red)"/>
+
+      <rect x="500" y="30" width="310" height="140" rx="5" fill="#fef2ef" stroke="#d14424" stroke-width="2.2"/>
+      <rect x="500" y="30" width="310" height="7" fill="#d14424"/>
+      <text x="655" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#d14424">MIDDLE END (CORE)</text>
+      <text x="655" y="102" text-anchor="middle" font-size="20" font-weight="700" fill="#18181b">MiniIR · CFG · Taint</text>
+      <text x="655" y="134" text-anchor="middle" font-size="14" fill="#52525b">Fixed Point · Leak Path · JSON</text>
+      <line x1="810" y1="100" x2="862" y2="100" stroke="#0f766e" stroke-width="2" marker-end="url(#arr-blk)"/>
+      <text x="836" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="#0f766e">0 errors</text>
+
+      <rect x="866" y="30" width="286" height="140" rx="5" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+      <rect x="866" y="30" width="286" height="7" fill="#0f766e"/>
+      <text x="1009" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#0f766e">BACK END &amp; WEB</text>
+      <text x="1009" y="102" text-anchor="middle" font-size="20" font-weight="700" fill="#18181b">Interpreter &amp; RV32IM</text>
+      <text x="1009" y="134" text-anchor="middle" font-size="14" fill="#52525b">--run · RARS .s · Playground</text>
+    </svg>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 7: REPOSITORY LAYOUT & SEPARATION -->
+<section class="slide" data-title="Repository Layout & Separation">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>02 / Architecture</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Modular Codebase &amp; Separation of Concerns</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <pre><code>Compilers-Project/
+├── include/       <span class="cm"># 9 shared headers (.h)</span>
+├── src/
+│   ├── frontend/  <span class="cm"># lexer.l, parser.y, ast, symtab, sema</span>
+│   ├── middle/    <span class="cm"># ir, irgen, cfg, taint</span>
+│   ├── backend/   <span class="cm"># interp, riscv</span>
+│   └── main.c     <span class="cm"># CLI driver</span>
+├── web/           <span class="cm"># server.py + viewer.html</span>
+└── tests/         <span class="cm"># ok/, bad/, run_tests.ps1</span></code></pre>
+      <div class="rule-col">
+        <h3>Flex &amp; Bison Know Nothing About Taint</h3>
+        <p>Names like <code>input</code>, <code>sanitize_sql</code>, and <code>query</code> are lexed as ordinary <code>ID</code> tokens and parsed by one generic rule.</p>
+        <p style="margin-top:14px;">Adding a new sink tomorrow takes <strong>one row</strong> in <code>sema.c</code>—zero changes to Flex or Bison.</p>
+        <div class="callout teal">Compiles cleanly with <code>gcc -Wall -Wextra -std=c11</code> and <strong>zero warnings</strong>.</div>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 8: FRONT END EXTENSIONS (CONCISE RECAP) -->
+<section class="slide" data-title="Front End Extensions Over MiniLang">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>03 / Front End</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">What We Added to the MiniLang Front End</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>Syntax &amp; Language Extensions</h3>
+        <ul>
+          <li><strong>Generic function calls:</strong> <code>call ::= ID '(' [expr] ')'</code> usable both as expressions and statements (<strong>0 Bison conflicts</strong>).</li>
+          <li><strong>Booleans &amp; logic:</strong> added <code>true</code>, <code>false</code>, <code>&amp;&amp;</code>, <code>||</code>, and unary <code>!</code> with strict typing.</li>
+          <li><strong>Unique symbol IDs:</strong> <code>x#1</code>, <code>x#2</code> make lexical shadowing bug-free in all downstream passes.</li>
+        </ul>
+      </div>
+      <div class="rule-col">
+        <h3>Built-in Security Table (<code>sema.c</code>)</h3>
+        <p style="margin-bottom:12px;">Resolves every <code>AST_CALL</code> for arity, argument type, return type (blocking <code>void</code> sinks in expressions), and annotates its taint bitmask:</p>
+        <pre class="teal sm"><code>{ "input",         ROLE_SOURCE,    0, TAINT_ALL  },
+{ "sanitize_sql",  ROLE_SANITIZER, 1, TAINT_SQL  },
+{ "sanitize_html", ROLE_SANITIZER, 1, TAINT_HTML },
+{ "query",         ROLE_SINK,      1, TAINT_SQL  },
+{ "render",        ROLE_SINK,      1, TAINT_HTML },
+{ "exec",          ROLE_SINK,      1, TAINT_CMD  }</code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 9: MIDDLE END BRIDGE (MINIIR + CFG) -->
+<section class="slide" data-title="Middle End: MiniIR & CFG Bridge">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>04 / Middle End</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">MiniIR Security Opcodes, Verification &amp; CFG</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>New MiniIR Opcodes (<code>irgen.c</code>)</h3>
+        <pre class="um6p"><code>t1 = call input            <span class="cm">// IR_CALL_INPUT</span>
+t2 = call sanitize_sql, t1 <span class="cm">// IR_CALL_SANITIZE</span>
+call query, t2             <span class="cm">// IR_CALL_SINK</span>
+pc_push cond / pc_pop      <span class="cm">// implicit flows</span></code></pre>
+        <p style="margin-top:14px;">Before CFG construction, a two-pass <code>ir_verify()</code> confirms every label is unique and every jump target exists.</p>
+      </div>
+      <div class="rule-col">
+        <h3>Why Lower to a CFG First?</h3>
+        <ul>
+          <li>A single AST walk cannot handle <code>if/else</code> merges or <code>while</code> back-edges cleanly.</li>
+          <li><code>cfg.c</code> builds basic blocks (<code>B1, B2, ...</code>) with explicit <code>preds[]</code> and <code>succs[]</code> lists.</li>
+          <li>One uniform dataflow solver on the CFG handles straight code, branches, and loops with zero duplicate logic.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 10: BITMASK TAINT LATTICE -->
+<section class="slide" data-title="Bitmask Taint Lattice (3 Bits)">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>05 / Bitmask Taint Analysis</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Why 1 Bit Isn't Enough: The 3-Bit Security Lattice</h2>
+  <p class="s-lead">Escaping SQL quotes does not protect against HTML XSS. Instead of a single boolean, each variable carries an <code>unsigned int</code> bitmask with 3 independent bits.</p>
+  <div class="s-body">
+    <div class="grid-3">
+      <div style="border:2px solid #fecaca;background:var(--crimson-soft);padding:24px;border-radius:5px;">
+        <span class="tag tag-sql">Bit 0 · 001₂</span>
+        <h3 style="margin-top:14px;">TAINT_SQL</h3>
+        <p style="margin-bottom:12px;"><code>1u &lt;&lt; 0</code></p>
+        <p>Cleared by <code>sanitize_sql</code><br />Checked by <code>query</code></p>
+      </div>
+      <div style="border:2px solid #ddd6fe;background:var(--violet-soft);padding:24px;border-radius:5px;">
+        <span class="tag tag-html">Bit 1 · 010₂</span>
+        <h3 style="margin-top:14px;">TAINT_HTML</h3>
+        <p style="margin-bottom:12px;"><code>1u &lt;&lt; 1</code></p>
+        <p>Cleared by <code>sanitize_html</code><br />Checked by <code>render</code></p>
+      </div>
+      <div style="border:2px solid #fde68a;background:var(--amber-soft);padding:24px;border-radius:5px;">
+        <span class="tag tag-cmd">Bit 2 · 100₂</span>
+        <h3 style="margin-top:14px;">TAINT_CMD</h3>
+        <p style="margin-bottom:12px;"><code>1u &lt;&lt; 2</code></p>
+        <p>Cleared by <code>sanitize_cmd</code><br />Checked by <code>exec</code></p>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 11: BITMASK OPERATIONS & MISMATCH -->
+<section class="slide" data-title="Bitmask Math & Mismatch Detection">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>05 / Bitmask Taint Analysis</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Bitwise Transfer Rules &amp; Catching Mismatched Sanitizers</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>One Bitwise Op per Dataflow Rule</h3>
+        <table class="sw-table">
+          <thead><tr><th>Operation</th><th>Formula</th><th>Binary</th></tr></thead>
+          <tbody>
+            <tr><td><code>input()</code></td><td><code>TAINT_ALL</code></td><td><code>111₂</code></td></tr>
+            <tr><td><code>a + b</code></td><td><code>m_a | m_b</code></td><td><code>001 | 100 = 101₂</code></td></tr>
+            <tr><td><code>sanitize_sql</code></td><td><code>m_a &amp; ~001₂</code></td><td><code>111 &amp; 110 = 110₂</code></td></tr>
+            <tr><td><code>render(a)</code></td><td><code>(m_a &amp; 010₂) != 0</code></td><td><code>110 &amp; 010 = 010₂</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="rule-col">
+        <h3>Mismatched Sanitizer Example</h3>
+        <pre class="crimson"><code><span class="kw">let</span> raw = <span class="fn">input</span>();              <span class="cm">// 111</span>
+<span class="kw">let</span> s = <span class="fn">sanitize_sql</span>(raw);      <span class="cm">// 110</span>
+<span class="fn">query</span>(s);                       <span class="cm">// OK!</span>
+<span class="fn">render</span>(s);                      <span class="cm">// <span class="er">ERROR!</span></span></code></pre>
+        <p style="margin-top:14px;">Cleaning for SQL clears bit 0 only—bit 1 (<code>HTML</code>) remains set, so <code>render(s)</code> is blocked.</p>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 12: MERGE POINTS & WORKLIST FIXED POINT -->
+<section class="slide" data-title="CFG Join & Worklist Fixed Point">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>05 / Bitmask Taint Analysis</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Pessimistic CFG Join &amp; Worklist Fixed-Point Solver</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>Pessimistic Union at Merge Points</h3>
+        <div class="formula-box" style="margin:10px 0 14px;">
+          IN[<em>B</em>][<em>v</em>] &nbsp;=&nbsp; &bigvee;<sub><em>P</em> &isin; pred(<em>B</em>)</sub> OUT[<em>P</em>][<em>v</em>]
+        </div>
+        <p>If <code>v</code> is tainted on <strong>at least one</strong> incoming path, bitwise OR marks it tainted after the merge—guaranteeing no unsafe path is ever missed.</p>
+        <p style="margin-top:14px;"><strong>Termination:</strong> Bits only flip 0 &rarr; 1, so each block updates at most 3<em>N</em> times.</p>
+      </div>
+      <div class="rule-col">
+        <h3>Worklist Algorithm (<code>taint.c</code>)</h3>
+        <pre class="um6p sm"><code><span class="kw">for</span> each block B: OUT[B] = {}
+worklist = all blocks
+<span class="kw">while</span> worklist not empty:
+    B = pop(worklist)
+    IN[B] = OR of OUT[P] <span class="kw">for</span> P in pred(B)
+    OUT_new = apply_transfer(B, IN[B])
+    <span class="kw">if</span> (OUT[B] | OUT_new) != OUT[B]:
+        OUT[B] = OUT[B] | OUT_new
+        push all successors of B
+<span class="cm">// Report violations ONLY AFTER fixed point</span></code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 13: WORKED EXAMPLE — LOOP-CARRIED TAINT -->
+<section class="slide" data-title="Worked Example: Loop Fixed Point">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>05 / Worked Example</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Why Loops Need Fixed-Point Iteration (<code>loop_leak.tl</code>)</h2>
+  <div class="s-body">
+    <div class="grid-asym" style="margin-bottom:14px;">
+      <pre class="crimson sm"><code><span class="kw">let</span> x = 0;
+<span class="kw">let</span> i = 0;
+<span class="kw">while</span> (i &lt; 3) {
+    <span class="fn">query</span>(x);   <span class="cm">// <span class="er">TAINTED on iter 2!</span></span>
+    x = <span class="fn">input</span>();
+    i = i + 1;
+}</code></pre>
+
+      <svg viewBox="0 0 680 225" width="100%" aria-label="Loop CFG">
+        <defs>
+          <marker id="al" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#18181b" /></marker>
+          <marker id="alr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d14424" /></marker>
+        </defs>
+        <text x="405" y="16" text-anchor="middle" font-size="12.5" font-weight="700" fill="#d14424">back-edge carries x#1 taint</text>
+        <path d="M 545 58 C 545 24, 268 24, 268 62" fill="none" stroke="#d14424" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#alr)"/>
+        <rect x="6" y="68" width="132" height="78" rx="5" fill="#fafafa" stroke="#18181b" stroke-width="1.5"/>
+        <text x="18" y="89" font-size="12.5" font-weight="700">B1 (Init)</text>
+        <text x="18" y="110" font-family="monospace" font-size="12">x#1 = copy 0</text>
+        <text x="18" y="130" font-family="monospace" font-size="12">i#2 = copy 0</text>
+        <rect x="180" y="68" width="176" height="78" rx="5" fill="#ffffff" stroke="#18181b" stroke-width="1.6"/>
+        <text x="192" y="89" font-size="12.5" font-weight="700" fill="#0f766e">B2 (Header)</text>
+        <text x="192" y="110" font-family="monospace" font-size="12">L1: t1 = lt i#2,3</text>
+        <text x="192" y="130" font-family="monospace" font-size="12">if_false t1 goto L2</text>
+        <rect x="410" y="58" width="260" height="106" rx="5" fill="#fef2f2" stroke="#b91c1c" stroke-width="2"/>
+        <text x="424" y="80" font-size="12.5" font-weight="700" fill="#b91c1c">B3 (Loop Body)</text>
+        <text x="424" y="102" font-family="monospace" font-size="12" fill="#b91c1c" font-weight="700">call query, x#1</text>
+        <text x="424" y="122" font-family="monospace" font-size="12">t2 = call input</text>
+        <text x="424" y="142" font-family="monospace" font-size="12">x#1 = copy t2; goto L1</text>
+        <rect x="208" y="176" width="120" height="42" rx="5" fill="#fafafa" stroke="#18181b" stroke-width="1.5"/>
+        <text x="224" y="202" font-size="12.5" font-weight="700">B4 (L2: Exit)</text>
+        <line x1="138" y1="107" x2="176" y2="107" stroke="#18181b" stroke-width="1.8" marker-end="url(#al)"/>
+        <line x1="356" y1="107" x2="406" y2="107" stroke="#18181b" stroke-width="1.8" marker-end="url(#al)"/>
+        <text x="368" y="98" font-size="11.5" font-weight="700" fill="#0f766e">true</text>
+        <line x1="268" y1="146" x2="268" y2="172" stroke="#18181b" stroke-width="1.8" marker-end="url(#al)"/>
+        <text x="278" y="166" font-size="11.5" font-weight="700" fill="#71717a">false</text>
+      </svg>
+    </div>
+    <table class="sw-table">
+      <thead><tr><th>Pass</th><th>IN[B2]</th><th>OUT[B3]</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1</strong></td><td><code>&empty;</code></td><td><code>{x#1: ALL, t2: ALL}</code></td><td><code>B3</code> taints <code>x#1</code>; re-enqueues <code>B2</code>.</td></tr>
+        <tr><td><strong>2</strong></td><td><code>{x#1: ALL, t2: ALL}</code></td><td><code>{x#1: ALL, t2: ALL}</code></td><td>Back-edge brings <code>x#1</code> taint into <code>IN[B3]</code>.</td></tr>
+        <tr><td><strong>3</strong></td><td>no change</td><td>no change</td><td><strong>Fixed point!</strong> Flags <code>call query, x#1</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 14: IMPLICIT FLOWS -->
+<section class="slide" data-title="Implicit-Flow Tracking">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>06 / Implicit Flows</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Implicit-Flow Tracking via Program-Counter Taint Stack</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>Branching on Tainted Data</h3>
+        <pre class="um6p sm"><code><span class="kw">let</span> secret = <span class="fn">input</span>();
+<span class="kw">let</span> x = 0;
+<span class="kw">if</span> (secret &gt; 0) { x = 1; } <span class="kw">else</span> { x = 0; }
+<span class="fn">query</span>(x);  <span class="cm">// leaks 1 bit of secret!</span></code></pre>
+        <ul style="margin-top:14px;">
+          <li><code>irgen.c</code> wraps branches with <code>pc_push cond</code> and <code>pc_pop</code>.</li>
+          <li><code>taint.c</code> ORs <code>pc_mask</code> into every <code>IR_COPY</code>.</li>
+          <li>Zero runtime cost: no-ops in interpreter &amp; RISC-V.</li>
+        </ul>
+      </div>
+      <div class="rule-col">
+        <h3>Actual <code>taintc</code> Output</h3>
+        <pre class="crimson sm"><code><span class="er">taint error @ 8:1: SQL reaches 'query'</span>
+  line 1: t1 = call input    &lt;- enters
+  line 1: secret#1 = copy t1 &lt;- copied
+  line 3: t2 = gt secret#1,0 &lt;- 'gt'
+  line 3: <span class="er">pc_push t2</span>         &lt;- implicit flow
+  line 4: x#2 = copy 1       &lt;- copied
+  line 8: call query, x#2    &lt;- sink</code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 15: DIAGNOSTICS -->
+<section class="slide" data-title="Leak Paths & Redundant Warnings">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>07 / Diagnostics</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Backward Leak Paths &amp; Redundant Sanitizer Warnings</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>Backward Origin Chain</h3>
+        <p style="margin-bottom:10px;">Tracks the origin instruction of each tainted slot and walks backward to <code>input()</code> (with a <code>visited[]</code> cycle guard):</p>
+        <pre class="crimson sm"><code><span class="er">taint error @ 4:1: SQL reaches 'query'</span>
+  line 1: t1 = call input  &lt;- enters
+  line 2: t2 = add a#1, 1  &lt;- 'add'
+  line 3: t3 = mul b#2, 2  &lt;- 'mul'
+  line 4: call query, c#3  &lt;- sink</code></pre>
+      </div>
+      <div class="rule-col">
+        <h3>Redundant Sanitizer Warnings</h3>
+        <p>When <code>(taint[arg] &amp; sanitizer_mask) == 0</code>, <code>taintc</code> emits a non-fatal warning:</p>
+        <pre class="sm" style="margin-top:12px;border-left-color:var(--amber);background:var(--amber-soft);border-color:#fde68a;"><code><span class="kw">let</span> clean = 10;
+<span class="kw">let</span> y = <span class="fn">sanitize_sql</span>(clean);
+<span class="cm">// warning @ 2:9: redundant 'sanitize_sql':</span>
+<span class="cm">// argument is already clean for SQL</span></code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 16: BACK END — INTERPRETER & STACK FRAME -->
+<section class="slide" data-title="Back End: Interpreter & RV32IM Stack">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>08 / Back End</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">MiniIR Interpreter &amp; Stack-Based RV32IM Model</h2>
+  <div class="s-body">
+    <div class="grid-2">
+      <div>
+        <h3>MiniIR Interpreter (<code>--run</code>)</h3>
+        <ul>
+          <li>Executes MiniIR directly with <code>symbols[]</code>, <code>temps[]</code>, and <code>labels[]</code>.</li>
+          <li>Acts as a dynamic oracle verifying IR correctness.</li>
+        </ul>
+        <h3 style="margin-top:20px;">Stack-Based RV32IM (<code>--dump-riscv</code>)</h3>
+        <p style="margin-bottom:10px;">Every symbol and temp gets a fixed 4-byte stack slot relative to <code>s0</code>, with <code>sp</code> 16-byte aligned:</p>
+        <pre class="sm"><code>lw   t0, -4(s0)     <span class="cm"># load x#1</span>
+lw   t1, -12(s0)    <span class="cm"># load t1</span>
+add  t2, t0, t1     <span class="cm"># compute</span>
+sw   t2, -20(s0)    <span class="cm"># store t3</span></code></pre>
+      </div>
+      <div class="rule-col">
+        <svg viewBox="0 0 420 330" width="100%" aria-label="RISC-V stack frame">
+          <text x="195" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#71717a">High Addresses</text>
+          <line x1="70" y1="34" x2="310" y2="34" stroke="#d14424" stroke-width="2.5"/>
+          <text x="320" y="39" font-family="monospace" font-size="14" font-weight="700" fill="#d14424">&larr; s0</text>
+          <rect x="70" y="36" width="240" height="48" fill="#fef2ef" stroke="#18181b" stroke-width="1.5"/>
+          <text x="190" y="66" text-anchor="middle" font-family="monospace" font-size="14">Symbol x#1  @ -4(s0)</text>
+          <rect x="70" y="84" width="240" height="48" fill="#fef2ef" stroke="#18181b" stroke-width="1.5"/>
+          <text x="190" y="114" text-anchor="middle" font-family="monospace" font-size="14">Symbol y#2  @ -8(s0)</text>
+          <rect x="70" y="132" width="240" height="48" fill="#f0fdfa" stroke="#18181b" stroke-width="1.5"/>
+          <text x="190" y="162" text-anchor="middle" font-family="monospace" font-size="14">Temp t1     @ -12(s0)</text>
+          <rect x="70" y="180" width="240" height="48" fill="#f0fdfa" stroke="#18181b" stroke-width="1.5"/>
+          <text x="190" y="210" text-anchor="middle" font-family="monospace" font-size="14">Temp t2     @ -16(s0)</text>
+          <rect x="70" y="228" width="240" height="44" fill="#fafafa" stroke="#18181b" stroke-dasharray="5 3" stroke-width="1.4"/>
+          <text x="190" y="255" text-anchor="middle" font-size="13" fill="#71717a">16-byte ABI alignment</text>
+          <line x1="70" y1="274" x2="310" y2="274" stroke="#0f766e" stroke-width="2.5"/>
+          <text x="320" y="279" font-family="monospace" font-size="14" font-weight="700" fill="#0f766e">&larr; sp</text>
+          <text x="195" y="308" text-anchor="middle" font-size="13" font-weight="700" fill="#71717a">Low Addresses</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 17: BACK END — RARS ECALLS & OUTPUT -->
+<section class="slide" data-title="Back End: RARS ecalls & Output">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>08 / Back End</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">RARS Environment Calls &amp; Generated RV32IM Assembly</h2>
+  <div class="s-body">
+    <div class="grid-asym">
+      <div>
+        <h3>RARS <code>ecall</code> Mappings (Ch. 2)</h3>
+        <table class="sw-table" style="margin-top:10px;">
+          <thead><tr><th>TaintLang</th><th><code>a7</code></th><th>Service</th></tr></thead>
+          <tbody>
+            <tr><td><code>input()</code></td><td><code>5</code></td><td>Read int &rarr; <code>a0</code></td></tr>
+            <tr><td><code>print e</code></td><td><code>1, 11</code></td><td>Print int + <code>\n</code></td></tr>
+            <tr><td>Sinks</td><td><code>4, 1</code></td><td>Tag + value</td></tr>
+            <tr><td>Exit</td><td><code>10</code></td><td>Terminate</td></tr>
+          </tbody>
+        </table>
+        <div class="callout" style="margin-top:18px;font-size:15px;">
+          <code>taintc --dump-riscv prog.tl &gt; out.s</code><br />
+          Open <code>out.s</code> in RARS &rarr; Assemble &rarr; Run.
+        </div>
+      </div>
+      <div class="rule-col">
+        <h3>Generated RV32IM Output</h3>
+        <pre class="teal sm"><code>.data
+str_query:  .asciz "[query] "
+.text
+.globl main
+main:
+    addi sp, sp, -16
+    addi s0, sp, 16
+    li   a7, 5            <span class="cm"># input()</span>
+    ecall
+    sw   a0, -4(s0)       <span class="cm"># store after sanitize</span>
+    la   a0, str_query    <span class="cm"># query(x)</span>
+    li   a7, 4
+    ecall
+    lw   a0, -4(s0)
+    li   a7, 1
+    ecall
+    addi sp, sp, 16
+    li   a7, 10           <span class="cm"># exit</span>
+    ecall</code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 18: PLAYGROUND 1/3 -->
+<section class="slide" data-title="Playground (1/3): Live Editor">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>09 / Interactive Visualization (1/3)</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Live Playground: Write Any Code &amp; Compile in the Browser</h2>
+  <p class="s-lead"><code>mingw32-make web</code> runs <code>taintc --dump-json</code> via <code>web/server.py</code> and renders the CFG &amp; taint state live.</p>
+  <div class="s-body">
+    <div class="shot-frame">
+      <img src="screenshots/01_editor_compile.png" alt="TaintLang Playground full view" />
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 19: PLAYGROUND 2/3 -->
+<section class="slide" data-title="Playground (2/3): Animated Leak Path">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>09 / Interactive Visualization (2/3)</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Interactive CFG &amp; Step-by-Step Leak Walkthrough</h2>
+  <p class="s-lead">Clicking any finding highlights the animated leak path; <strong>Prev / Next</strong> jumps the camera to each instruction from <code>input()</code> to the sink.</p>
+  <div class="s-body">
+    <div class="shot-frame">
+      <img src="screenshots/02_cfg_leak_path.png" alt="Highlighted leak path and findings" />
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 20: PLAYGROUND 3/3 -->
+<section class="slide" data-title="Playground (3/3): Block Inspector">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>09 / Interactive Visualization (3/3)</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Per-Block Taint Inspector &amp; Plain-English Diff</h2>
+  <p class="s-lead">Clicking any basic block opens <strong>Block Details</strong>, showing tainted variables on entry (<code>IN</code>), on exit (<code>OUT</code>), and what changed inside that block.</p>
+  <div class="s-body">
+    <div class="shot-frame">
+      <img src="screenshots/03_block_inspector.png" alt="Block inspector showing IN, OUT, and changes" />
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 21: VERIFICATION & TEST SUITE -->
+<section class="slide" data-title="Verification & Test Suite">
+  <div class="s-top">
+    <div class="s-kicker"><span class="sec-dot"></span>10 / Verification</div>
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="s-logo" />
+  </div>
+  <h2 class="s-title">Automated Verification &amp; Key Metrics</h2>
+  <div class="s-body">
+    <div class="grid-4" style="margin-bottom:32px;">
+      <div class="metric-col"><div class="metric-num">21<span>/21</span></div><div class="metric-label">Automated tests passing via <code>mingw32-make test</code></div></div>
+      <div class="metric-col"><div class="metric-num">0</div><div class="metric-label">Bison conflicts &amp; GCC <code>-Wall -Wextra</code> warnings</div></div>
+      <div class="metric-col"><div class="metric-num">3<span>+1</span></div><div class="metric-label">Bitmask taint kinds + implicit-flow PC stack</div></div>
+      <div class="metric-col"><div class="metric-num">2</div><div class="metric-label">Back ends: MiniIR interpreter &amp; RV32IM RISC-V</div></div>
+    </div>
+    <div class="grid-3">
+      <div class="top-accent teal">
+        <h3>8 Valid Programs</h3>
+        <p>Constants, full &amp; SQL-only sanitization, flow-sensitive reassignment, shadowing, boolean logic, redundant warning.</p>
+      </div>
+      <div class="top-accent crimson">
+        <h3>9 Rejected Programs</h3>
+        <p>Direct, propagated, branch, loop fixed-point, implicit flow, SQL-vs-HTML mismatch, plus semantic errors.</p>
+      </div>
+      <div class="top-accent um6p">
+        <h3>4 End-to-End Checks</h3>
+        <p>Interpreter runtime output, warning text, RV32IM assembly generation, and JSON schema validation.</p>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>TaintLang · Salim Qadda &amp; Salma Ammari (CI2, UM6P College of Computing)</span><span class="s-num"></span></div>
+</section>
+
+<!-- SLIDE 22: THANK YOU & QUESTIONS -->
+<section class="slide cover-slide" data-title="Thank You & Questions">
+  <div class="cover-top">
+    <img src="um6p_cc_logo.png" alt="UM6P College of Computing" class="cover-logo" />
+    <div class="cover-meta-right">Module: Compilateurs<br />UM6P College of Computing</div>
+  </div>
+  <div style="margin:auto 0;">
+    <div class="cover-accent-bar"></div>
+    <h1 class="cover-title" style="font-size:74px;">Thank You.</h1>
+    <p class="cover-sub" style="font-size:28px;margin-top:16px;">Questions &amp; Live Demo</p>
+    <p style="margin-top:26px;font-size:18px;color:var(--muted);max-width:680px;">
+      We are happy to run any TaintLang program live in the playground or walk through the generated RV32IM assembly in RARS.
+    </p>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;border-top:1.5px solid var(--ink);padding-top:14px;">
+    <div>
+      <strong style="font-size:17px;">Salim Qadda &amp; Salma Ammari</strong>
+      <div style="font-size:13.5px;color:var(--muted);">CI2 — School of Computer Science, UM6P College of Computing</div>
+    </div>
+    <span class="s-num"></span>
+  </div>
+</section>
+
+</div>
+
+<!-- Presenter Controls -->
+<div class="controls" aria-label="Slide navigation">
+  <button id="prevBtn">&larr; Prev</button>
+  <span class="c-counter" id="counter">1 / 22</span>
+  <button id="nextBtn">Next &rarr;</button>
+  <button id="ovBtn">Overview</button>
+  <button id="fsBtn">Fullscreen</button>
+  <button id="printBtn">Save PDF</button>
+</div>
+
+<!-- Overview Modal -->
+<div class="overview-overlay" id="overview">
+  <div class="overview-head">
+    <h2>Slide Overview (click any slide to jump)</h2>
+    <button id="ovClose">Close (Esc)</button>
+  </div>
+  <div class="overview-grid" id="ovGrid"></div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const total = slides.length;
+  const counter = document.getElementById("counter");
+  const overview = document.getElementById("overview");
+  const ovGrid = document.getElementById("ovGrid");
+  let idx = 0;
+
+  slides.forEach((s, i) => {
+    const el = s.querySelector(".s-num");
+    if (el) el.innerHTML = `<span>${String(i + 1).padStart(2, "0")}</span> / ${total}`;
+  });
+
+  function fitSlide() {
+    const w = Math.max(320, window.innerWidth - 36);
+    const h = Math.max(200, window.innerHeight - 80);
+    const scale = Math.min(w / 1280, h / 720, 1.35);
+    slides.forEach(s => { s.style.transform = `scale(${scale})`; });
+  }
+
+  function show(n) {
+    idx = Math.max(0, Math.min(total - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+    counter.textContent = `${idx + 1} / ${total}`;
+    if (location.hash !== `#${idx + 1}`) history.replaceState(null, "", `#${idx + 1}`);
+  }
+
+  function openOverview() {
+    ovGrid.innerHTML = slides.map((s, i) => `
+      <div class="ov-item ${i === idx ? "cur" : ""}" data-i="${i}">
+        <div class="ov-num">${String(i + 1).padStart(2, "0")} / ${total}</div>
+        <div class="ov-title">${s.dataset.title || "Slide " + (i + 1)}</div>
+      </div>
+    `).join("");
+    ovGrid.querySelectorAll(".ov-item").forEach(el => {
+      el.onclick = () => { show(Number(el.dataset.i)); overview.classList.remove("open"); };
+    });
+    overview.classList.add("open");
+  }
+
+  document.getElementById("prevBtn").onclick = () => show(idx - 1);
+  document.getElementById("nextBtn").onclick = () => show(idx + 1);
+  document.getElementById("ovBtn").onclick = openOverview;
+  document.getElementById("ovClose").onclick = () => overview.classList.remove("open");
+  document.getElementById("printBtn").onclick = () => window.print();
+  document.getElementById("fsBtn").onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { overview.classList.remove("open"); return; }
+    if (overview.classList.contains("open")) return;
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); show(idx + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(idx - 1); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(total - 1); }
+    else if (e.key === "o" || e.key === "O") { openOverview(); }
+    else if (e.key === "f" || e.key === "F") { document.getElementById("fsBtn").click(); }
+  });
+
+  window.addEventListener("resize", fitSlide);
+  const initHash = parseInt(location.hash.replace("#", ""), 10);
+  fitSlide();
+  show(Number.isFinite(initHash) ? initHash - 1 : 0);
+</script>
+</body>
+</html>

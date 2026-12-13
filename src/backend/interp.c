@@ -61,6 +61,8 @@ int ir_interpret(const IRProgram *ir, const SemanticContext *sem, FILE *in, FILE
         const IRInstr *ins = arr[pc];
         switch (ins->op) {
             case IR_LABEL:
+            case IR_PC_PUSH:
+            case IR_PC_POP:
                 pc++;
                 break;
             case IR_JUMP:

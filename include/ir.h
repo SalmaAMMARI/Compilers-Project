@@ -18,7 +18,9 @@ typedef enum IROp {
     IR_CALL_SINK,
     IR_LABEL,
     IR_JUMP,
-    IR_BRANCH_FALSE
+    IR_BRANCH_FALSE,
+    IR_PC_PUSH,
+    IR_PC_POP
 } IROp;
 
 typedef enum OperandKind {
@@ -69,6 +71,8 @@ void ir_emit_call_sink(IRProgram *ir, Operand arg, const char *name, unsigned ta
 void ir_emit_label(IRProgram *ir, unsigned label, SourcePos pos);
 void ir_emit_jump(IRProgram *ir, unsigned label, SourcePos pos);
 void ir_emit_branch_false(IRProgram *ir, Operand cond, unsigned label, SourcePos pos);
+void ir_emit_pc_push(IRProgram *ir, Operand cond, SourcePos pos);
+void ir_emit_pc_pop(IRProgram *ir, SourcePos pos);
 
 void ir_free(IRProgram *ir);
 int ir_verify(const IRProgram *ir);

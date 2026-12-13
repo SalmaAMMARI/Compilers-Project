@@ -140,6 +140,18 @@ void ir_emit_branch_false(IRProgram *ir, Operand cond, unsigned label, SourcePos
     i->label = label;
 }
 
+void ir_emit_pc_push(IRProgram *ir, Operand cond, SourcePos pos)
+{
+    assert(cond.kind != OPERAND_NONE);
+    IRInstr *i = new_instr(ir, IR_PC_PUSH, pos);
+    i->left = cond;
+}
+
+void ir_emit_pc_pop(IRProgram *ir, SourcePos pos)
+{
+    (void)new_instr(ir, IR_PC_POP, pos);
+}
+
 void ir_free(IRProgram *ir)
 {
     IRInstr *instr = ir->head;
@@ -220,6 +232,8 @@ const char *ir_op_name(IROp op)
         case IR_LABEL:         return "label";
         case IR_JUMP:          return "goto";
         case IR_BRANCH_FALSE:  return "if_false";
+        case IR_PC_PUSH:       return "pc_push";
+        case IR_PC_POP:        return "pc_pop";
     }
     return "unknown";
 }
@@ -288,6 +302,12 @@ void ir_format_instr(const IRInstr *i, const SemanticContext *sem, char *buf, si
             break;
         case IR_BRANCH_FALSE:
             snprintf(buf, buf_size, "if_false %s goto L%u", l, i->label);
+            break;
+        case IR_PC_PUSH:
+            snprintf(buf, buf_size, "pc_push %s", l);
+            break;
+        case IR_PC_POP:
+            snprintf(buf, buf_size, "pc_pop");
             break;
     }
 }
