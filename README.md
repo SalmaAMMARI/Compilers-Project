@@ -1,8 +1,11 @@
 # TaintLang (`taintc`)
 
-**TaintLang** is a small imperative compiler built for the *Compilateurs* module. It extends MiniLang with **static bitmask taint analysis** over a Control-Flow Graph (CFG): if untrusted data from `input()` can reach a sensitive sink (`query`, `render`, or `exec`) without being sanitized for that specific vulnerability class, `taintc` refuses to compile and prints the exact backward **leak path**.
+**Authors:** Salim Qadda & Salma Ammari — *CI2, School of Computer Science, UM6P College of Computing*  
+**Module:** *Compilateurs*
 
-When a program passes all lexical, syntactic, semantic, and taint checks, `taintc` can either execute its MiniIR directly via the built-in **interpreter** or emit **RV32IM RISC-V assembly** ready to run in **RARS**.
+**TaintLang** is a small imperative compiler that extends MiniLang with **static bitmask taint analysis** and **implicit-flow tracking** over a Control-Flow Graph (CFG). If untrusted data from `input()` can reach a sensitive sink (`query`, `render`, or `exec`)—either directly, through arithmetic/loops, or indirectly via branching on a tainted condition—without being sanitized for that specific vulnerability class, `taintc` refuses to compile and prints the exact backward **leak path**.
+
+When a program passes all lexical, syntactic, semantic, and taint checks, `taintc` can either execute its MiniIR directly via the built-in **interpreter** or emit **RV32IM RISC-V assembly** ready to run in **RARS**. It also ships with a **live browser playground** for writing TaintLang code and visually exploring the CFG, per-block taint states, and animated leak paths.
 
 ---
 
@@ -12,54 +15,60 @@ The codebase follows the classic three-stage compiler architecture (Front End, M
 
 ```text
 Compilers-Project/
-├── Makefile                 # Builds taintc.exe and runs the test suite
+├── Makefile                 # Builds taintc.exe, runs tests, and launches the web playground
 ├── README.md                # This guide
 ├── include/                 # Shared header files (.h)
 │   ├── ast.h                # AST node definitions, types, taint bitmask constants
 │   ├── symtab.h             # Lexical scope stack and Symbol definitions
 │   ├── sema.h               # Semantic analysis entry point
 │   ├── ir.h                 # MiniIR three-address code instructions & operands
-│   ├── irgen.h              # AST -> MiniIR lowering
+│   ├── irgen.h              # AST -> MiniIR lowering (including pc_push/pc_pop)
 │   ├── cfg.h                # Basic blocks, leaders, and CFG edges
-│   ├── taint.h              # Bitmask dataflow taint analysis & JSON export
+│   ├── taint.h              # Bitmask dataflow taint analysis, PC stack & JSON export
 │   ├── interp.h             # MiniIR interpreter
 │   └── riscv.h              # RV32IM stack-based code generator
 ├── src/
 │   ├── main.c               # CLI driver and pipeline orchestration
 │   ├── frontend/            # Front End
 │   │   ├── lexer.l          # Flex scanner (tokens, comments, line/column)
-│   │   ├── parser.y         # Bison LALR(1) grammar and AST construction
+│   │   ├── parser.y         # Bison LALR(1) grammar and AST construction (0 conflicts)
 │   │   ├── ast.c            # AST constructors, destructor, pretty-printer
-│   │   ├── symtab.c         # Scope management and symbol resolution
-│   │   └── sema.c           # Type checking, built-in table, anti-cascade TYPE_ERROR
+│   │   ├── symtab.c         # Scope management and unique symbol IDs (x#1, x#2)
+│   │   └── sema.c           # Type checking, built-in security table, anti-cascade TYPE_ERROR
 │   ├── middle/              # Middle End
-│   │   ├── ir.c             # IR helpers, structural verifier, formatting
-│   │   ├── irgen.c          # Postorder AST lowering to MiniIR
+│   │   ├── ir.c             # IR helpers, two-pass structural verifier, formatting
+│   │   ├── irgen.c          # Postorder AST lowering to MiniIR + implicit-flow PC markers
 │   │   ├── cfg.c            # Leader detection, basic blocks, CFG construction
-│   │   └── taint.c          # Worklist fixed-point taint analysis, leak paths, warnings
+│   │   └── taint.c          # Worklist fixed-point taint analysis, PC stack, leak paths, warnings
 │   └── backend/             # Back End
 │       ├── interp.c         # MiniIR interpreter (--run)
 │       └── riscv.c          # Stack-based RV32IM assembly emitter (--dump-riscv)
 ├── web/
-│   └── viewer.html          # Offline interactive CFG & taint visualizer
+│   ├── server.py            # Local HTTP server (Python stdlib) invoking taintc --dump-json
+│   └── viewer.html          # Live interactive CFG & taint playground
 ├── tests/
-│   ├── ok/                  # Programs expected to compile cleanly
-│   ├── bad/                 # Programs expected to fail (semantic or taint errors)
-│   └── run_tests.ps1        # Automated PowerShell test runner
+│   ├── ok/                  # 8 valid programs expected to compile cleanly
+│   ├── bad/                 # 9 invalid programs (semantic, direct, loop & implicit leaks)
+│   └── run_tests.ps1        # Automated PowerShell test runner (21/21 checks)
 └── docs/
-    └── report.tex           # LaTeX project report
+    ├── report.tex           # LaTeX project report source
+    ├── report.pdf           # Compiled project report
+    ├── slides.html          # 22-slide interactive defense deck
+    ├── um6p_cc_logo.png     # UM6P College of Computing logo
+    └── screenshots/         # Playground screenshots embedded in slides.html
 ```
 
 ---
 
 ## Prerequisites
 
-- **C compiler:** `gcc` (C11)
+- **C compiler:** `gcc` (C11, compiles with `-Wall -Wextra` and zero warnings)
 - **Flex:** `flex` (or `win_flex`)
 - **Bison:** `win_bison` on Windows (or `bison` on Linux/macOS)
 - **Make:** `mingw32-make` on Windows (or `make` on Linux/macOS)
-- *(Optional)* **RARS** (RISC-V Assembler and Runtime Simulator) to run `.s` files generated by `--dump-riscv`
-- *(Optional)* A LaTeX distribution (`pdflatex` / TeX Live / MiKTeX) to compile `docs/report.tex`
+- **Python 3:** *(optional, stdlib only)* to run the live interactive playground (`web/server.py`)
+- **RARS:** *(optional)* RISC-V Assembler and Runtime Simulator to run `.s` files generated by `--dump-riscv`
+- **LaTeX:** *(optional)* `pdflatex` (MiKTeX / TeX Live) to recompile `docs/report.tex`
 
 ---
 
@@ -71,8 +80,11 @@ Compilers-Project/
 # Build taintc.exe
 mingw32-make
 
-# Build and run all 20 automated tests
+# Build and run all 21 automated tests
 mingw32-make test
+
+# Launch the live interactive browser playground (http://127.0.0.1:8080)
+mingw32-make web
 
 # Clean generated files
 mingw32-make clean
@@ -118,9 +130,10 @@ taint error @ 4:1: tainted value (SQL) reaches sink 'query'
   line 4: call query, c#3              <- reaches sink 'query'
 ```
 
-**2. Check a loop-carried leak (fixed-point analysis):**
+**2. Check a loop-carried leak (fixed-point analysis) or an implicit-flow leak (PC taint stack):**
 ```powershell
 .\taintc.exe tests\bad\loop_leak.tl
+.\taintc.exe tests\bad\implicit_flow.tl
 ```
 
 **3. Run a safe program with the MiniIR interpreter:**
@@ -139,9 +152,14 @@ Open `out.s` in RARS, click **Assemble**, and click **Run**.
 # Start the local playground server (or run: mingw32-make web)
 python web/server.py
 ```
-Open `http://127.0.0.1:8080` in your browser. Choose a built-in sample or type any TaintLang program in the left editor and click **Compile & Visualize** (`Ctrl+Enter`) — the server runs `taintc.exe --dump-json` in the background and immediately renders the CFG, bitmask taint sets, warnings, and animated leak paths.
+Open `http://127.0.0.1:8080` in your browser. Choose a built-in sample or type any TaintLang program in the left editor and click **Compile & Visualize** (`Ctrl+Enter`) — the server runs `taintc.exe --dump-json` in the background and renders the CFG, animated leak paths (with **Prev / Next** step-by-step walkthrough), warnings, and per-block `IN` / `OUT` taint inspection.
 
-You can also open `web/viewer.html` directly offline and drag & drop a JSON file generated with `.\taintc.exe --dump-json <file.tl> > report.json`.
+---
+
+## Report & Presentation Slides
+
+- **Report:** [docs/report.pdf](docs/report.pdf) (LaTeX source in [docs/report.tex](docs/report.tex), compiled with `pdflatex`).
+- **Slides:** Open [docs/slides.html](docs/slides.html) in any browser (`Arrow` / `Space` to navigate, `O` for slide overview, `F` for fullscreen, or click **Save PDF** to export).
 
 ---
 
