@@ -97,7 +97,7 @@ COMMENT "//"[^\n]*
 .           {
                 update_loc();
                 fprintf(stderr, "lexical error @ %d:%d: unexpected character '%s'\n",
-                            lloc.first_line, yylloc.first_column, yytext);
+                            yylloc.first_line, yylloc.first_column, yytext);
                 tl_lex_errors++;
             }
 
